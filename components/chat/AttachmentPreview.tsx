@@ -30,6 +30,8 @@ function isImageMime(mimeType: string): boolean {
 }
 
 async function downloadAttachment(attachment: MessageAttachment): Promise<string> {
+  // A remote file is already addressable; only stored and local ones go through the API.
+  if (attachment.type === 'URL') return attachment.source
   const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080'
   const response = await fetch(`${baseUrl}/v1/storage/download`, {
     method: 'POST',

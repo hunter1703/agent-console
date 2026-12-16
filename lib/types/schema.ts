@@ -92,7 +92,10 @@ export interface LayoutField {
     assetType: string                  // 'agent' | 'model'
     multiSelect?: boolean
     options?: Record<string, string>   // Query/filter options with expressions (e.g. { appName: "$item.app" })
+    refreshKey?: string                // "<cache name>:<key>" of what is kept for this lookup; the key can use expressions like options
   }
+  entryKey?: LayoutField               // For MAP widget: how the keys are edited
+  entryValue?: LayoutField             // For MAP widget: how the values are edited
   dynamicSchema?: {                    // For DYNAMIC_SCHEMA widget
     url: string                        // API endpoint
     method: string                     // HTTP method
@@ -130,6 +133,7 @@ export type WidgetType =
   | 'SELECT' 
   | 'SWITCH' 
   | 'LOOKUP' 
+  | 'MAP'
   | 'DYNAMIC_SCHEMA'
 
 /**

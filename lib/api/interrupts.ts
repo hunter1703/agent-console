@@ -9,19 +9,16 @@
  *     interruptId: string,        // the interrupt ID
  *     status: "RESOLVED" | "CANCELLED",
  *     payload: {                  // present when status = "RESOLVED"
- *       accepted?: boolean,       // binary DECISION: true = Approve, false = Decline
- *       answer?: string,          // TEXT or multi-choice DECISION: the user's answer
+ *       accepted?: boolean,       // DECISION: true = Approve, false = Decline
+ *       answer?: string,          // TEXT: the user's answer, a chosen option or typed text
  *     }
  *   }
  *
  * Kind-specific rules:
- *   TEXT kind:
- *     - status = "RESOLVED", payload.answer = user's text
+ *   TEXT kind (a question the agent asked):
+ *     - status = "RESOLVED", payload.answer = the chosen option or the user's text
  *
- *   DECISION kind with options (multiple-choice):
- *     - status = "RESOLVED", payload.answer = selected option value or custom text
- *
- *   DECISION kind without options (binary yes/no):
+ *   DECISION kind (the runtime asks to approve an action, yes/no):
  *     - status = "RESOLVED", payload.accepted = true | false
  *
  * Resolution rule:
@@ -37,11 +34,9 @@ export type InterruptKind = InterruptType // 'DECISION' | 'TEXT'
 
 export interface InterruptPayload {
   kind: InterruptKind
-  /** Present for DECISION with options, or TEXT. Absent for binary DECISION. */
-  options?: string[]
-  /** The user's answer — text input or selected option value */
+  /** For TEXT: the user's answer, a chosen option or typed text */
   answer?: string
-  /** Only for binary DECISION: true = Approve, false = Decline */
+  /** For DECISION: true = Approve, false = Decline */
   approved?: boolean
 }
 
@@ -60,10 +55,7 @@ export async function submitInterruptResponse(
 
   if (payload.kind === 'TEXT') {
     resumePayload.answer = payload.answer
-  } else if (payload.kind === 'DECISION' && payload.options && payload.options.length > 0) {
-    resumePayload.answer = payload.answer
   } else {
-    // Binary DECISION (no options)
     resumePayload.accepted = payload.approved
   }
 

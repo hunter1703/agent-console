@@ -29,10 +29,10 @@ import {
 import {
   getAgent,
   scheduleAgent,
-  listAgentSchedules,
   cancelAgentSchedule,
-  type JobDefinition,
+  type AgentSchedule,
 } from '@/lib/api/services'
+import { useAgentSchedules } from '@/lib/hooks/useAgentSchedules'
 import { queryKeys } from '@/lib/query/client'
 import { useToasts, useDialogs } from '@/lib/store/ui'
 import { formatRelativeTime } from '@/lib/utils/formatDate'
@@ -59,13 +59,10 @@ export default function ScheduleAgentPage() {
     data: schedules,
     isLoading: isSchedulesLoading,
     error: schedulesError,
-  } = useQuery({
-    queryKey: queryKeys.schedules.list(agentId),
-    queryFn: () => listAgentSchedules(agentId),
-  })
+  } = useAgentSchedules(agentId)
 
   const scheduleMutation = useMutation({
-    mutationFn: () => scheduleAgent(agentId, { cron, message, singletonSession }),
+    mutationFn: () => scheduleAgent(agentId, { cronSchedule: cron, message, singletonSession }),
     onSuccess: () => {
       success('Schedule created')
       setCron('')
@@ -79,7 +76,7 @@ export default function ScheduleAgentPage() {
   })
 
   const cancelMutation = useMutation({
-    mutationFn: (jobId: string) => cancelAgentSchedule(jobId),
+    mutationFn: (scheduleId: string) => cancelAgentSchedule(agentId, scheduleId),
     onSuccess: () => {
       success('Schedule cancelled')
       queryClient.invalidateQueries({ queryKey: queryKeys.schedules.list(agentId) })
@@ -95,11 +92,11 @@ export default function ScheduleAgentPage() {
     scheduleMutation.mutate()
   }
 
-  const handleCancel = (job: JobDefinition) => {
+  const handleCancel = (job: AgentSchedule) => {
     danger(
       'Cancel Schedule',
-      `Cancel the "${job.cronSchedule}" schedule? This action cannot be undone.`,
-      () => cancelMutation.mutate(job.id)
+      `Cancel the "${job.cronSchedule ?? ''}" schedule? This action cannot be undone.`,
+      () => cancelMutation.mutate(job.id!)
     )
   }
 
@@ -238,7 +235,7 @@ export default function ScheduleAgentPage() {
 }
 
 interface ScheduleTableRowProps {
-  job: JobDefinition
+  job: AgentSchedule
   onCancel: () => void
   isCancelling: boolean
 }
@@ -254,16 +251,16 @@ function ScheduleTableRow({ job, onCancel, isCancelling }: ScheduleTableRowProps
       className="group hover:bg-surface-hover transition-colors"
     >
       <TableCell>
-        <code className="text-sm text-text-primary">{job.cronSchedule}</code>
+        <code className="text-sm text-text-primary">{job.cronSchedule ?? '—'}</code>
       </TableCell>
       <TableCell>
-        <div className="text-text-secondary max-w-md truncate" title={job.payload.message}>
-          {job.payload.message}
+        <div className="text-text-secondary max-w-md truncate" title={job.message}>
+          {job.message}
         </div>
       </TableCell>
       <TableCell>
         <span className="text-text-tertiary text-sm">
-          {job.payload.singletonSession ? 'Shared' : 'Fresh each time'}
+          {job.singletonSession ? 'Shared' : 'Fresh each time'}
         </span>
       </TableCell>
       <TableCell>

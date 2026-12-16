@@ -32,6 +32,11 @@ interface ManagedSessionStreamOptions {
   onStatusChange: (status: ManagedStreamStatus) => void
   /** Called before each reconnect attempt; return false to stop retrying. */
   shouldReconnect: () => boolean
+  /**
+   * Subscribe to live events only, skipping the replayed history (the backend's `liveOnly`).
+   * Use it once the caller already holds the session's committed history.
+   */
+  liveOnly?: boolean
   maxAttempts?: number
 }
 
@@ -52,7 +57,7 @@ export function openManagedSessionStream(
 ): SessionStreamHandle {
   const maxAttempts = options.maxAttempts ?? 5
   const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080'
-  const url = `${baseUrl}/v1/session/${sessionId}/stream`
+  const url = `${baseUrl}/v1/session/${sessionId}/stream${options.liveOnly ? '?liveOnly=true' : ''}`
 
   let closed = false
   let attempt = 0

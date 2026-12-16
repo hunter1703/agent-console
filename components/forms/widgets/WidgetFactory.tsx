@@ -8,6 +8,7 @@ import { SwitchWidget } from './SwitchWidget'
 import { LookupWidget } from './LookupWidget'
 import { DynamicSchemaWidget } from './DynamicSchemaWidget'
 import { CollectionWidget } from './CollectionWidget'
+import { MapWidget } from './MapWidget'
 import { NestedObjectWidget } from './NestedObjectWidget'
 
 interface WidgetFactoryProps {
@@ -138,6 +139,19 @@ export function WidgetFactory({
     case 'LOOKUP':
       return (
         <LookupWidget
+          field={field}
+          value={value}
+          onChange={onChange}
+          error={error}
+          disabled={disabled}
+          formData={formData}
+          itemData={itemData}
+        />
+      )
+
+    case 'MAP':
+      return (
+        <MapWidget
           field={field}
           value={value}
           onChange={onChange}

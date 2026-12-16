@@ -16,6 +16,12 @@ export interface Connection {
   appName: string
   authType: string
   inputs?: Record<string, any>
+  /** Epoch milliseconds after which the connection's credentials expire; absent when they don't. */
+  expiresAt?: number
+  /** The connection this one was derived from (e.g. an OAuth re-connection). */
+  parentConnectionId?: string
+  /** Whether the connection is currently usable; defaults to true. */
+  active?: boolean
 }
 
 /**

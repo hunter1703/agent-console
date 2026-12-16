@@ -38,7 +38,11 @@ export interface Session {
   parentSessionId?: string
   rootSessionId?: string
   rootAgentId?: string
-  status?: 'ACTIVE' | 'PAUSED' | 'COMPLETED' | 'FAILED'
+  /** The agent that spawned this session, when it was created by one. */
+  spawnedByAgentId?: string
+  status?: 'UNKNOWN' | 'INIT' | 'RUNNING' | 'PAUSED' | 'COMPLETED' | 'FAILED'
+  tokenUsage?: Record<string, number>
+  memorizedUntil?: number
 }
 
 export interface Message {
@@ -192,53 +196,74 @@ export async function deleteAgent(
 // Schedule Services
 // ============================================================================
 
-export interface ScheduleAgentRequest {
-  cron: string
+export interface AgentSchedule {
+  id?: string
+  version?: number
+  agentId?: string
+  sessionId?: string
+  /** Quartz cron expression when it recurs; exactly one of this and `runAt` is set. */
+  cronSchedule?: string
+  /** Epoch milliseconds when it fires once; exactly one of this and `cronSchedule` is set. */
+  runAt?: number
+  /** The IANA time zone `cronSchedule` is read in; UTC when absent. */
+  timeZone?: string
+  /** Epoch milliseconds before which a recurring schedule does not fire. */
+  startsAt?: number
+  /** Epoch milliseconds after which a recurring schedule fires no more. */
+  endsAt?: number
   message: string
-  singletonSession: boolean
-}
-
-export interface JobDefinition {
-  id: string
-  jobClassName: string
-  jobTags?: string[]
-  cronSchedule: string
-  payload: {
-    agentId: string
-    message: string
-    singletonSession: boolean
-    sessionId?: string
-  }
+  /** Whether every firing continues the session the first firing started. */
+  singletonSession?: boolean
   createdTime?: number
   updatedTime?: number
 }
 
+/** @deprecated Use AgentSchedule. */
+export type JobDefinition = AgentSchedule
+
 /**
- * Schedule a recurring invocation of an agent
+ * Schedule a recurring (or one-off) invocation of an agent.
+ * POST /v1/agent/{agentId}/schedule
  */
 export async function scheduleAgent(
   agentId: string,
-  request: ScheduleAgentRequest,
+  request: AgentSchedule,
   options?: RequestOptions
-): Promise<JobDefinition> {
-  return apiClient.post<JobDefinition>(`/v1/agent/${agentId}/schedule`, request, options)
+): Promise<AgentSchedule> {
+  return apiClient.post<AgentSchedule>(`/v1/agent/${agentId}/schedule`, request, options)
 }
 
 /**
- * List scheduled jobs for an agent, via the generic resource catalog. The backend scopes the
- * "InvokeAgentJob" asset type to that job class server-side, so no client-side job-type filter
- * is needed (or possible) here.
+ * Replace a scheduled invocation of an agent.
+ * PUT /v1/agent/{agentId}/schedule/{scheduleId}
+ */
+export async function updateAgentSchedule(
+  agentId: string,
+  scheduleId: string,
+  request: AgentSchedule,
+  options?: RequestOptions
+): Promise<AgentSchedule> {
+  return apiClient.put<AgentSchedule>(
+    `/v1/agent/${agentId}/schedule/${scheduleId}`,
+    request,
+    options
+  )
+}
+
+/**
+ * List an agent's schedules through the generic resource catalog. The backend's AgentSchedule
+ * asset handler scopes the result to the agent named in the query filter.
  */
 export async function listAgentSchedules(
   agentId: string,
   options?: RequestOptions
-): Promise<JobDefinition[]> {
-  const result = await apiClient.post<PaginatedResult<JobDefinition>>(
+): Promise<AgentSchedule[]> {
+  const result = await apiClient.post<PaginatedResult<AgentSchedule>>(
     '/v1/catalog/search',
     {
-      assetType: 'InvokeAgentJob',
+      assetType: 'AgentSchedule',
       query: {
-        filter: { field: 'payload.agentId', op: 'EQ', values: [agentId] },
+        filter: { field: 'agentId', op: 'EQ', values: [agentId] },
       },
     },
     options
@@ -247,13 +272,15 @@ export async function listAgentSchedules(
 }
 
 /**
- * Cancel a scheduled job
+ * Cancel a scheduled invocation of an agent.
+ * DELETE /v1/agent/{agentId}/schedule/{scheduleId}
  */
 export async function cancelAgentSchedule(
-  jobId: string,
+  agentId: string,
+  scheduleId: string,
   options?: RequestOptions
 ): Promise<void> {
-  return apiClient.delete<void>(`/v1/agent/schedule/${jobId}`, options)
+  return apiClient.delete<void>(`/v1/agent/${agentId}/schedule/${scheduleId}`, options)
 }
 
 // ============================================================================
@@ -314,6 +341,24 @@ export async function rollbackSession(
   )
 }
 
+/**
+ * Take back a queued message that has not joined a run yet.
+ * DELETE /v1/session/{sessionId}/messages/{messageId}
+ *
+ * The backend answers 204 when it took the message back, and 409 when the message has already
+ * joined a run (or is unknown), which the caller should surface as "too late to unsend".
+ */
+export async function unsendMessage(
+  sessionId: string,
+  messageId: string,
+  options?: RequestOptions
+): Promise<void> {
+  return apiClient.delete<void>(
+    `/v1/session/${sessionId}/messages/${messageId}`,
+    options
+  )
+}
+
 // ============================================================================
 // Message/Invocation Services
 // ============================================================================
@@ -321,7 +366,8 @@ export async function rollbackSession(
 export interface FileDetails {
   name: string
   source: string
-  type: 'CLOUDSTORAGE' | 'UNKNOWN'
+  /** One of the backend's FileDetails.StorageType values. */
+  type: 'CLOUDSTORAGE' | 'URL' | 'LOCAL' | 'UNKNOWN'
   mimeType: string
   size: number
 }
@@ -355,6 +401,12 @@ export async function uploadToStorage(file: File): Promise<FileDetails> {
 }
 
 export interface InvokeStreamCallbacks {
+  /**
+   * Called as soon as the response headers arrive with the id the backend assigned to this turn's
+   * user message (`X-Message-Id`). Use it to rename the optimistic local message to the id the
+   * echoed TEXT_MESSAGE_* events will carry, so the two match by id instead of by content.
+   */
+  onMessageId?: (messageId: string) => void
   /** Called as soon as RUN_STARTED arrives — use this to migrate the temp session ID. */
   onSessionId: (sessionId: string) => void
   /** Called for every raw SSE event string in sequence. */
@@ -421,6 +473,12 @@ export async function invokeAgentStream(
       const text = await response.text().catch(() => '')
       throw new Error(`Invoke failed: HTTP ${response.status}${text ? ` — ${text}` : ''}`)
     }
+
+    // The backend echoes this turn's user message with an id it chose (the last user message
+    // id we sent, or one it generated), published in a response header. Reading it before the
+    // body lets the caller adopt that id for its optimistic message up front.
+    const messageId = response.headers.get('X-Message-Id')
+    if (messageId) callbacks.onMessageId?.(messageId)
 
     const stream = await createAGUIStream(response.body)
     let resolvedSessionId: string | null = null

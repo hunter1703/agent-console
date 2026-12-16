@@ -33,6 +33,11 @@ export interface TimelineItem {
 
 export interface ChatSession extends Session {
   messages: Message[]
+  /**
+   * Ids of user messages the backend queued while it was busy with an earlier one. Each stays
+   * here until it joins a run, from which point it can no longer be taken back.
+   */
+  queuedMessageIds?: string[]
   isStreaming: boolean
   typingIndicator?: {
     visible: boolean
@@ -124,7 +129,19 @@ export interface ChatState {
   
   // Message actions
   addMessage: (sessionId: string, message: Message) => void
+  /** Rename a session's optimistic user message from its temp id to the id the backend assigned. */
+  reconcileUserMessageId: (sessionId: string, tempMessageId: string, realMessageId: string) => void
   updateMessage: (sessionId: string, messageId: string, updates: Partial<Message>) => void
+  /** Remove a message and its timeline slot, e.g. a queued message that was taken back. */
+  removeMessage: (sessionId: string, messageId: string) => void
+  /** Remember a message the backend queued while it was busy, until it joins a run. */
+  markMessageQueued: (sessionId: string, messageId: string) => void
+  /** Forget a message that was queued: it has joined a run, or was taken back. */
+  clearQueuedMessage: (sessionId: string, messageId: string) => void
+  /** Record the run that took a user message, which a rollback of that message targets. */
+  setMessageRunId: (sessionId: string, messageId: string, runId: string) => void
+  /** Drop a message and everything after it, undoing a rolled-back run locally. */
+  removeMessagesFrom: (sessionId: string, messageId: string) => void
   startStreamingMessage: (messageId: string, role: 'assistant' | 'user' | 'system') => void
   appendToStreamingMessage: (messageId: string, content: string) => void
   completeStreamingMessage: (messageId: string) => void
@@ -217,6 +234,7 @@ export const useChatStore = create<ChatState>()(
                 corrections: session.corrections ?? {},
                 activePlan: session.activePlan ?? null,
                 timeline: session.timeline ?? [],
+                queuedMessageIds: session.queuedMessageIds ?? [],
                 modelCallUsage: session.modelCallUsage ?? {},
               },
             },
@@ -335,6 +353,34 @@ export const useChatStore = create<ChatState>()(
             }
           })
         },
+
+        reconcileUserMessageId: (sessionId, tempMessageId, realMessageId) => {
+          set((state) => {
+            const session = state.sessions[sessionId]
+            if (!session) return state
+
+            let changed = false
+            const messages = session.messages.map((message) => {
+              if ((message.messageId || message.id) !== tempMessageId) return message
+              changed = true
+              return { ...message, id: realMessageId, messageId: realMessageId }
+            })
+            if (!changed) return state
+
+            const timeline = (session.timeline ?? []).map((item) =>
+              item.type === 'message' && item.id === tempMessageId
+                ? { ...item, id: realMessageId }
+                : item
+            )
+
+            return {
+              sessions: {
+                ...state.sessions,
+                [sessionId]: { ...session, messages, timeline },
+              },
+            }
+          })
+        },
         
         updateMessage: (sessionId, messageId, updates) => {
           set((state) => {
@@ -355,6 +401,118 @@ export const useChatStore = create<ChatState>()(
           })
         },
         
+        removeMessage: (sessionId, messageId) => {
+          set((state) => {
+            const session = state.sessions[sessionId]
+            if (!session) return state
+            const messages = session.messages.filter(
+              (message) => (message.messageId || message.id) !== messageId
+            )
+            if (messages.length === session.messages.length) return state
+            const timeline = (session.timeline ?? []).filter(
+              (item) => !(item.type === 'message' && item.id === messageId)
+            )
+            const queuedMessageIds = (session.queuedMessageIds ?? []).filter(
+              (id) => id !== messageId
+            )
+            return {
+              sessions: {
+                ...state.sessions,
+                [sessionId]: { ...session, messages, timeline, queuedMessageIds },
+              },
+            }
+          })
+        },
+
+        markMessageQueued: (sessionId, messageId) => {
+          set((state) => {
+            const session = state.sessions[sessionId]
+            if (!session) return state
+            const queuedMessageIds = session.queuedMessageIds ?? []
+            if (queuedMessageIds.includes(messageId)) return state
+            return {
+              sessions: {
+                ...state.sessions,
+                [sessionId]: { ...session, queuedMessageIds: [...queuedMessageIds, messageId] },
+              },
+            }
+          })
+        },
+
+        clearQueuedMessage: (sessionId, messageId) => {
+          set((state) => {
+            const session = state.sessions[sessionId]
+            const queuedMessageIds = session?.queuedMessageIds ?? []
+            if (!session || !queuedMessageIds.includes(messageId)) return state
+            return {
+              sessions: {
+                ...state.sessions,
+                [sessionId]: {
+                  ...session,
+                  queuedMessageIds: queuedMessageIds.filter((id) => id !== messageId),
+                },
+              },
+            }
+          })
+        },
+
+        setMessageRunId: (sessionId, messageId, runId) => {
+          set((state) => {
+            const session = state.sessions[sessionId]
+            if (!session) return state
+            let changed = false
+            const messages = session.messages.map((message) => {
+              if ((message.messageId || message.id) !== messageId) return message
+              if (message.metadata?.runId === runId) return message
+              changed = true
+              return { ...message, metadata: { ...message.metadata, runId } }
+            })
+            if (!changed) return state
+            return {
+              sessions: {
+                ...state.sessions,
+                [sessionId]: { ...session, messages },
+              },
+            }
+          })
+        },
+
+        removeMessagesFrom: (sessionId, messageId) => {
+          set((state) => {
+            const session = state.sessions[sessionId]
+            if (!session) return state
+            const messageIndex = session.messages.findIndex(
+              (message) => (message.messageId || message.id) === messageId
+            )
+            if (messageIndex < 0) return state
+
+            const messages = session.messages.slice(0, messageIndex)
+            const removedIds = new Set(
+              session.messages.slice(messageIndex).map((message) => message.messageId || message.id)
+            )
+            const keptIds = new Set(messages.map((message) => message.messageId || message.id))
+            const timeline = session.timeline ?? []
+            const timelineIndex = timeline.findIndex(
+              (item) => item.type === 'message' && item.id === messageId
+            )
+            const streamingMessages = { ...state.streamingMessages }
+            for (const id of removedIds) delete streamingMessages[id]
+
+            return {
+              sessions: {
+                ...state.sessions,
+                [sessionId]: {
+                  ...session,
+                  messages,
+                  timeline: timelineIndex < 0 ? timeline : timeline.slice(0, timelineIndex),
+                  queuedMessageIds: (session.queuedMessageIds ?? []).filter((id) => keptIds.has(id)),
+                },
+              },
+              streamingMessages,
+            }
+          })
+        },
+
         startStreamingMessage: (messageId, role) => {
           set((state) => ({
             streamingMessages: {
@@ -999,6 +1157,22 @@ export function useToolCalls(sessionId?: string) {
     updateToolCall,
     completeToolCall,
   }
+}
+
+const EMPTY_QUEUED_MESSAGE_IDS: string[] = []
+
+/**
+ * Queued message ids for the given session (or the active one) — user messages the backend
+ * accepted while it was busy, which can still be taken back.
+ */
+export function useQueuedMessageIds(sessionId?: string) {
+  const activeSessionId = useChatStore((state) => state.activeSessionId)
+  const targetId = sessionId ?? activeSessionId
+  return useChatStore((state) =>
+    targetId
+      ? (state.sessions[targetId]?.queuedMessageIds ?? EMPTY_QUEUED_MESSAGE_IDS)
+      : EMPTY_QUEUED_MESSAGE_IDS
+  )
 }
 
 const EMPTY_TIMELINE: TimelineItem[] = []

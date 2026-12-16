@@ -184,8 +184,6 @@ export interface InterruptRequestedEvent extends CustomEvent {
     originalToolCallId?: string
     options?: string[]
     allowCustomAnswer?: boolean
-    isMultiSelect?: boolean
-    kind: 'DECISION' | 'TEXT'
     timeout?: number
   }
 }
@@ -204,14 +202,52 @@ export interface CorrectionEvent extends CustomEvent {
   value: {
     correctionType?: string
     code?: string
-    message: string
+    message?: string
+    /** The violations corrected in this turn; the backend sends one message per violation. */
+    messages?: string[]
+  }
+}
+
+/** A message the session took into its queue while the agent was busy. */
+export interface MessageReceivedEvent extends CustomEvent {
+  name: 'message_received'
+  value: {
+    /** The id the message's own text event carries once it joins the run. */
+    messageId: string
+    text?: string | null
+    attachments?: AttachmentFileDetails[]
+    receivedAt?: number
+  }
+}
+
+/** A queued message that was taken back, so it never reaches the agent. */
+export interface MessageUnsentEvent extends CustomEvent {
+  name: 'message_unsent'
+  value: {
+    messageId: string
+  }
+}
+
+/** A reply a check rejected, withheld from the conversation; the model is to redo it. */
+export interface RejectedResponseEvent extends CustomEvent {
+  name: 'rejected_response'
+  value: {
+    text: string
+  }
+}
+
+/** Earlier events replaced, in the model's request, by a summary of them. */
+export interface CompactionEvent extends CustomEvent {
+  name: 'compaction'
+  value: {
+    summary: string
   }
 }
 
 export interface AttachmentFileDetails {
   name: string
   source: string
-  type: 'CLOUDSTORAGE' | 'UNKNOWN'
+  type: 'CLOUDSTORAGE' | 'URL' | 'LOCAL' | 'UNKNOWN'
   mimeType: string
   size: number
 }
@@ -272,6 +308,10 @@ export type AGUIEvent =
   | ResumedEvent
   | CorrectionEvent
   | AttachmentEvent
+  | MessageReceivedEvent
+  | MessageUnsentEvent
+  | RejectedResponseEvent
+  | CompactionEvent
   | CustomEvent
   | MetaEvent
 
@@ -349,6 +389,22 @@ export function isResumedEvent(event: AGUIEvent): event is ResumedEvent {
 
 export function isAttachmentEvent(event: AGUIEvent): event is AttachmentEvent {
   return event.type === 'CUSTOM' && (event as CustomEvent).name === 'attachment'
+}
+
+export function isMessageReceivedEvent(event: AGUIEvent): event is MessageReceivedEvent {
+  return event.type === 'CUSTOM' && (event as CustomEvent).name === 'message_received'
+}
+
+export function isMessageUnsentEvent(event: AGUIEvent): event is MessageUnsentEvent {
+  return event.type === 'CUSTOM' && (event as CustomEvent).name === 'message_unsent'
+}
+
+export function isRejectedResponseEvent(event: AGUIEvent): event is RejectedResponseEvent {
+  return event.type === 'CUSTOM' && (event as CustomEvent).name === 'rejected_response'
+}
+
+export function isCompactionEvent(event: AGUIEvent): event is CompactionEvent {
+  return event.type === 'CUSTOM' && (event as CustomEvent).name === 'compaction'
 }
 
 export function isReasoningStartEvent(event: AGUIEvent): event is ReasoningStartEvent {

@@ -38,7 +38,7 @@ function InterruptRequestCardComponent({
   const isBinaryDecision =
     interrupt.type === 'DECISION' && (!interrupt.options || interrupt.options.length === 0)
 
-  // ── Approve (binary DECISION) ──────────────────────────────────────────────
+  // ── Approve (DECISION) ──────────────────────────────────────────────
   const handleApprove = async () => {
     if (!sessionId) {
       updateInterrupt(interrupt.id, 'resolved')
@@ -59,7 +59,7 @@ function InterruptRequestCardComponent({
     }
   }
 
-  // ── Decline (binary DECISION) ──────────────────────────────────────────────
+  // ── Decline (DECISION) ──────────────────────────────────────────────
   const handleDecline = async () => {
     if (!sessionId) {
       updateInterrupt(interrupt.id, 'rejected')
@@ -80,7 +80,7 @@ function InterruptRequestCardComponent({
     }
   }
 
-  // ── Submit answer (DECISION with options OR TEXT) ──────────────────────────
+  // ── Submit answer (TEXT) ───────────────────────────────────────────────────
   const handleSubmitAnswer = async (answer: string) => {
     if (!sessionId) {
       updateInterrupt(interrupt.id, 'resolved', answer)
@@ -91,7 +91,6 @@ function InterruptRequestCardComponent({
     try {
       await submitInterruptResponse(sessionId, interrupt.id, {
         kind: interrupt.type,
-        options: interrupt.options?.map((o) => o.value),
         answer,
       })
       updateInterrupt(interrupt.id, 'resolved', answer)
@@ -251,7 +250,6 @@ function InterruptRequestCardComponent({
                 <MultipleChoiceInput
                   options={interrupt.options}
                   allowCustomAnswer={interrupt.allowCustomAnswer}
-                  isMultiSelect={interrupt.isMultiSelect}
                   onSubmit={handleSubmitAnswer}
                   disabled={isSubmitting}
                   isAnswered={false}
@@ -285,7 +283,6 @@ function InterruptRequestCardComponent({
                 <MultipleChoiceInput
                   options={interrupt.options}
                   allowCustomAnswer={interrupt.allowCustomAnswer}
-                  isMultiSelect={interrupt.isMultiSelect}
                   onSubmit={() => {}}
                   disabled={true}
                   isAnswered={true}

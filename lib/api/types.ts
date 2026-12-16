@@ -121,19 +121,30 @@ export interface Session extends NamedEntity {
   status: SessionStatus
   parentSessionId?: string
   childSessionIds?: string[]
+  rootSessionId?: string
+  rootAgentId?: string
+  /** The agent that spawned this session, when it was created by one. */
+  spawnedByAgentId?: string
+  depth?: number
   messageCount: number
   lastMessage?: string
   lastMessageTime?: string
+  /** Tokens the session's model calls have used, as the backend records them. */
+  tokenUsage?: Record<string, number>
+  /** Timestamp of the newest event the memory was updated from; 0 before the first update. */
+  memorizedUntil?: number
   metadata?: Record<string, unknown>
   events?: SessionEvent[]
 }
 
-export type SessionStatus = 
-  | 'ACTIVE' 
-  | 'COMPLETED' 
-  | 'ERROR' 
-  | 'PAUSED' 
-  | 'CANCELLED'
+/** The lifecycle status the backend reports for an agent session. */
+export type SessionStatus =
+  | 'UNKNOWN'
+  | 'INIT'
+  | 'RUNNING'
+  | 'PAUSED'
+  | 'COMPLETED'
+  | 'FAILED'
 
 export interface SessionEvent {
   eventId: string
@@ -174,7 +185,8 @@ export interface MessageAttachment {
   name: string
   /** Cloud storage source path (e.g. "agent-assets/...") */
   source: string
-  type: 'CLOUDSTORAGE' | 'UNKNOWN'
+  /** One of the backend's FileDetails.StorageType values. */
+  type: 'CLOUDSTORAGE' | 'URL' | 'LOCAL' | 'UNKNOWN'
   mimeType: string
   size: number
 }
@@ -217,14 +229,11 @@ export interface ReasoningThought {
 export interface Interrupt {
   interruptId: string
   question: string
-  kind: InterruptKind
   options?: string[]
   response?: InterruptResponse
   timeout?: number
   originalToolCallId?: string
 }
-
-export type InterruptKind = 'DECISION' | 'TEXT' | 'UNKNOWN'
 
 export interface InterruptResponse {
   accepted: boolean

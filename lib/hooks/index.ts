@@ -28,3 +28,6 @@ export * from './useParallaxHover'
 
 // Audio hooks
 export * from './useSound'
+
+// Data hooks
+export * from './useAgentSchedules'

@@ -41,6 +41,10 @@ import {
   isInterruptRequestedEvent,
   isResumedEvent,
   isAttachmentEvent,
+  isMessageReceivedEvent,
+  isMessageUnsentEvent,
+  isRejectedResponseEvent,
+  isCompactionEvent,
   isReasoningStartEvent,
   isReasoningMessageStartEvent,
   isReasoningMessageChunkEvent,
@@ -71,6 +75,9 @@ export class AGUIEventHandler {
   // no link to its parent block on the wire — the protocol relies on stream order instead
   // (a REASONING_START always immediately precedes its child REASONING_MESSAGE_START events).
   private openReasoningBlockId: Map<string, string> = new Map()
+  // Maps sessionId → the run its stream announced last. A user message's own event arrives inside
+  // the run that took it, so this is the run a rollback of that message targets.
+  private currentRunIds: Map<string, string> = new Map()
 
   private getChatStore() {
     return useChatStore.getState()
@@ -86,6 +93,7 @@ export class AGUIEventHandler {
     this.processedMessageIds.delete(sessionId)
     this.processedToolCallIds.delete(sessionId)
     this.openReasoningBlockId.delete(sessionId)
+    this.currentRunIds.delete(sessionId)
     // Clear run→agent mappings for this session's runs
     // (we can't easily scope by session, so we clear all — safe since streams are per-session)
     this.runAgentIds.clear()
@@ -138,6 +146,10 @@ export class AGUIEventHandler {
     }
 
     if (isRunStartedEvent(event)) {
+      // Recorded before the dedup check: a replayed RUN_STARTED still orders the messages that
+      // follow it under that run, which is what a rollback of one of them uses. A sub-agent's run
+      // carries a parentRunId and never takes a message the person sent, so it is not recorded.
+      if (!event.parentRunId) this.currentRunIds.set(sessionId, event.runId)
       if (this.seenRun(sessionId, event.runId)) return
       this.handleRunStarted(event, sessionId)
     } else if (isRunFinishedEvent(event)) {
@@ -319,6 +331,14 @@ export class AGUIEventHandler {
     const author = event.rawEvent?.author as string | undefined
     const role = event.role || 'assistant'
 
+    // A queued message that just joined a run can no longer be taken back, and that run is now the
+    // one a rollback of it would target.
+    if (role === 'user') {
+      chatStore.clearQueuedMessage(sessionId, messageId)
+      const runId = this.currentRunIds.get(sessionId)
+      if (runId) chatStore.setMessageRunId(sessionId, messageId, runId)
+    }
+
     // A session-stream replay resends every historical message's START, even ones already
     // fully committed here (from a live invoke stream, or an earlier pass of this same
     // replay). If we already have the final content, re-opening a streaming buffer for it
@@ -397,6 +417,9 @@ export class AGUIEventHandler {
       const agentId = streamingMessage.role === 'assistant'
         ? (event.rawEvent?.author as string | undefined)
         : undefined
+      const runId = streamingMessage.role === 'user'
+        ? this.currentRunIds.get(sessionId)
+        : undefined
 
       // Drain any attachments that arrived before this message was committed
       const pendingAttachments = chatStore.drainPendingAttachments(messageId)
@@ -410,9 +433,13 @@ export class AGUIEventHandler {
         createdTime: eventTime,
         updatedTime: new Date().toISOString(),
         toolCalls: streamingMessage.toolCalls as any,
-        metadata: agentId ? { agentId } : undefined,
+        metadata: agentId || runId ? { ...(agentId ? { agentId } : {}), ...(runId ? { runId } : {}) } : undefined,
         attachments: pendingAttachments.length > 0 ? pendingAttachments : undefined,
       })
+
+      // A queued message's bubble already exists under this id, so addMessage kept that copy
+      // instead; its run is recorded here either way.
+      if (runId) chatStore.setMessageRunId(sessionId, messageId, runId)
 
       // handleTextMessageStart deliberately skipped placing a user message in the timeline
       // (see there for why) — addMessage above just had its one chance to reconcile this
@@ -599,7 +626,8 @@ export class AGUIEventHandler {
       interruptStore.addInterrupt({
         id: event.value.interruptId,
         sessionId,
-        type: event.value.kind,
+        // A question carries choices or accepts typed text; an approval carries neither.
+        type: event.value.options?.length || event.value.allowCustomAnswer ? 'TEXT' : 'DECISION',
         question: event.value.question,
         status: 'pending',
         options: event.value.options?.map((opt: string, idx: number) => ({
@@ -608,7 +636,6 @@ export class AGUIEventHandler {
           value: opt,
         })),
         allowCustomAnswer: event.value.allowCustomAnswer,
-        isMultiSelect: event.value.isMultiSelect,
         linkedToolCallId: event.value.originalToolCallId,
         requestingAgentId: (event.rawEvent as any)?.agentId || (event.rawEvent as any)?.author || (event.runId ? this.runAgentIds.get(event.runId) : chatStore.sessions[sessionId]?.agentId),
         createdAt: new Date().toISOString(),
@@ -648,6 +675,55 @@ export class AGUIEventHandler {
       } else {
         chatStore.stagePendingAttachment(parentMessageId, attachment)
       }
+    } else if (isMessageReceivedEvent(event)) {
+      // A message the backend queued while the agent was still busy with an earlier one. Its own
+      // text events carry the same id once it joins the run, so this only seeds the bubble (for
+      // this client or another one) and marks it as still takeable back.
+      const messageId = canonicalStreamId(event.value.messageId)
+      const now = new Date().toISOString()
+      chatStore.addMessage(sessionId, {
+        id: messageId,
+        messageId,
+        sessionId,
+        role: 'user',
+        content: event.value.text ?? '',
+        createdTime: now,
+        updatedTime: now,
+      } as any)
+      // addMessage leaves a user message's timeline slot to the echo it replaces, and a queued
+      // message has no such echo — without this its bubble would have nowhere to render.
+      chatStore.addTimelineItem(sessionId, { type: 'message', id: messageId, role: 'user' })
+      for (const fileDetails of event.value.attachments ?? []) {
+        chatStore.stagePendingAttachment(messageId, {
+          name: fileDetails.name,
+          source: fileDetails.source,
+          type: fileDetails.type,
+          mimeType: fileDetails.mimeType,
+          size: fileDetails.size,
+        })
+      }
+      chatStore.markMessageQueued(sessionId, messageId)
+    } else if (isMessageUnsentEvent(event)) {
+      chatStore.removeMessage(sessionId, canonicalStreamId(event.value.messageId))
+    } else if (isRejectedResponseEvent(event)) {
+      // A reply a check rejected is not shown as a message: it is surfaced as a notice instead.
+      const correctionId = `rejected-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
+      chatStore.addCorrectionEvent(sessionId, {
+        correctionId,
+        correctionType: 'rejected_response',
+        code: 'rejected_response',
+        message: event.value.text,
+      })
+      chatStore.addTimelineItem(sessionId, { type: 'correction', id: correctionId })
+    } else if (isCompactionEvent(event)) {
+      const correctionId = `compaction-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
+      chatStore.addCorrectionEvent(sessionId, {
+        correctionId,
+        correctionType: 'compaction',
+        code: 'compaction',
+        message: event.value.summary,
+      })
+      chatStore.addTimelineItem(sessionId, { type: 'correction', id: correctionId })
     } else if (event.name === 'correction') {
       const correctionId = `correction-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
       const val = (event as any).value || {}
@@ -655,7 +731,10 @@ export class AGUIEventHandler {
         correctionId,
         correctionType: val.correctionType || 'violation',
         code: val.code || 'unknown',
-        message: val.message || 'Correction event received',
+        message:
+          val.message ||
+          (Array.isArray(val.messages) ? val.messages.join('; ') : '') ||
+          'Correction event received',
       })
       chatStore.addTimelineItem(sessionId, { type: 'correction', id: correctionId })
     }

@@ -20,7 +20,7 @@
  */
 
 import { motion, useInView } from 'framer-motion'
-import { Copy, Check } from 'lucide-react'
+import { Copy, Check, X, RotateCcw } from 'lucide-react'
 import { useState, useRef, memo } from 'react'
 import { cn, cleanMessageContent } from '@/lib/utils'
 import { springPresets } from '@/lib/constants/animations'
@@ -39,6 +39,11 @@ export interface MessageProps {
   timestamp: Date
   isClusteredWithPrevious?: boolean
   attachments?: MessageAttachment[]
+  /** A message the backend queued while the agent was busy, which can still be taken back. */
+  queued?: boolean
+  onUnsend?: () => void
+  /** Roll the session back to before the run that carried this message. */
+  onRollback?: () => void
   onCopy?: () => void
   onRegenerate?: () => void
   onDelete?: () => void
@@ -130,6 +135,8 @@ function arePropsEqual(prevProps: MessageProps, nextProps: MessageProps): boolea
     prevProps.senderAvatar === nextProps.senderAvatar &&
     prevProps.timestamp.getTime() === nextProps.timestamp.getTime() &&
     prevProps.isClusteredWithPrevious === nextProps.isClusteredWithPrevious &&
+    prevProps.queued === nextProps.queued &&
+    Boolean(prevProps.onRollback) === Boolean(nextProps.onRollback) &&
     prevProps.className === nextProps.className &&
     // Comparing just .length let a same-length attachments array with different contents
     // (e.g. a corrected/edited source) bail out of re-rendering and keep showing stale
@@ -147,6 +154,9 @@ const MessageComponent = function Message({
   timestamp,
   isClusteredWithPrevious = false,
   attachments,
+  queued = false,
+  onUnsend,
+  onRollback,
   onCopy,
   onRegenerate,
   onDelete,
@@ -273,11 +283,43 @@ const MessageComponent = function Message({
                 </div>
               )}
             </div>
+            {/* A queued message has not reached the agent yet, so it can still be taken back. */}
+            {queued && (
+              <div className="flex items-center gap-1 flex-shrink-0 mt-2 pl-1">
+                <span className="text-xs text-text-tertiary">Queued</span>
+                {onUnsend && (
+                  <button
+                    type="button"
+                    onClick={onUnsend}
+                    title="Unsend"
+                    aria-label="Unsend queued message"
+                    className="p-1 rounded-md text-text-tertiary hover:text-error hover:bg-surface-hover transition-colors"
+                  >
+                    <X size={13} strokeWidth={2.5} />
+                  </button>
+                )}
+              </div>
+            )}
             {/* Only show the message-level copy button when there's text content and no attachments
                 (attachments have their own copy button) */}
             {displayContent && (!attachments || attachments.length === 0) && (
               <div className={cn("transition-opacity duration-200 flex-shrink-0 mt-1", isHovered ? "opacity-100" : "opacity-0 pointer-events-none")}>
                 <CopyButton isCopied={isCopied} onClick={handleCopy} />
+              </div>
+            )}
+            {/* An accepted message has a run behind it, so the session can be rolled back to
+                before that run and the message offered for editing again. */}
+            {onRollback && (
+              <div className={cn("transition-opacity duration-200 flex-shrink-0 mt-1", isHovered ? "opacity-100" : "opacity-0 pointer-events-none")}>
+                <button
+                  type="button"
+                  onClick={onRollback}
+                  title="Roll back to this message"
+                  aria-label="Roll back to this message"
+                  className="p-2 rounded-lg bg-surface shadow-md border border-border-subtle hover:bg-surface-hover transition-all duration-200"
+                >
+                  <RotateCcw size={14} className="text-text-tertiary" strokeWidth={2} />
+                </button>
               </div>
             )}
           </div>

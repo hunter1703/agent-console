@@ -31,7 +31,7 @@ import { Button } from '@/components/common/Button'
 import { Avatar } from '@/components/common/Avatar'
 import { Sidebar, SidebarToggle, SessionList, AgentList } from '@/components/sidebar'
 
-import { getAgent, getSession, listSessions, listAgents } from '@/lib/api/services'
+import { getAgent, getSession, listSessions, listAgents, unsendMessage, rollbackSession } from '@/lib/api/services'
 import { queryKeys } from '@/lib/query/client'
 import { useUIStore, useToasts } from '@/lib/store/ui'
 import { useAgentInfo, getAgentDisplayName } from '@/lib/hooks/useAgentInfo'
@@ -46,6 +46,7 @@ import {
   useToolCalls,
   useCorrectionEvents,
   useTimeline,
+  useQueuedMessageIds,
   ChatSession
 } from '@/lib/store/chat'
 import { Message } from '@/components/chat/Message'
@@ -150,6 +151,7 @@ function ChatPageContent() {
   const hasActiveInterrupts = pendingInterrupts.length > 0
   const { correctionEvents, removeCorrectionEvent } = useCorrectionEvents(currentSessionId)
   const timeline = useTimeline(currentSessionId)
+  const queuedMessageIds = useQueuedMessageIds(currentSessionId)
   const isInputDisabled = useChatStore(state => state.isInputDisabled)
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   
@@ -327,7 +329,7 @@ function ChatPageContent() {
             connectionStatus: 'disconnected' as const,
             lastActivity: new Date().toISOString(),
             id: newSessionId,
-            status: 'ACTIVE' as const,
+            status: 'INIT' as const,
             messageCount: 0,
             createdTime: new Date().toISOString(),
             updatedTime: new Date().toISOString(),
@@ -412,6 +414,14 @@ function ChatPageContent() {
               files: attachments?.map(a => a.fileDetails),
             },
             {
+              onMessageId: (realMessageId) => {
+                // The backend named this turn's user message. Adopt that id for the optimistic
+                // message now, so the echoed TEXT_MESSAGE_* events match it by id instead of
+                // relying on a content match.
+                useChatStore
+                  .getState()
+                  .reconcileUserMessageId(currentSessionId!, tempMessageId, realMessageId)
+              },
               onSessionId: (backendSessionId) => {
                 if (backendSessionId === currentSessionId) return
 
@@ -566,6 +576,42 @@ function ChatPageContent() {
     chatStore.setActiveSession(null)
     setInputValue('')
     router.replace(`/chat?agent=${targetAgentId}`, { scroll: false })
+  }
+
+  // Take back a message the backend queued while the agent was busy. The backend answers 409
+  // once the message has joined a run, which is not a failure to report as one: it is simply
+  // too late to take it back, and the bubble stays where it is.
+  const handleUnsendMessage = async (messageId: string) => {
+    if (!currentSessionId) return
+    try {
+      await unsendMessage(currentSessionId, messageId)
+      useChatStore.getState().removeMessage(currentSessionId, messageId)
+    } catch (err: any) {
+      if (err?.status === 409) {
+        useChatStore.getState().clearQueuedMessage(currentSessionId, messageId)
+        error('Too late to unsend', 'The agent has already picked up this message.')
+      } else {
+        error('Failed to unsend message', err?.message)
+      }
+    }
+  }
+
+  // Roll the session back to before the run that carried a message the agent has already read.
+  // The backend drops that run and everything after it, so the console drops the same messages
+  // and puts the message's text back in the composer, to be edited and sent again.
+  const handleRollbackMessage = async (messageId: string, content: string, runId: string) => {
+    if (!currentSessionId) return
+    try {
+      await rollbackSession(currentSessionId, runId)
+      useChatStore.getState().removeMessagesFrom(currentSessionId, messageId)
+      setInputValue(content)
+    } catch (err) {
+      if ((err as { status?: number })?.status === 409) {
+        error('Cannot roll back now', 'The agent is still working on this session.')
+      } else {
+        error('Failed to roll back', (err as Error)?.message)
+      }
+    }
   }
 
   // Handle scroll to first pending interrupt
@@ -767,6 +813,21 @@ function ChatPageContent() {
                               key={item.id}
                               {...props}
                               isClusteredWithPrevious={isClusteredWithPrevious}
+                              queued={queuedMessageIds.includes(item.id)}
+                              onUnsend={() => handleUnsendMessage(item.id)}
+                              onRollback={
+                                props.sender === 'user' &&
+                                !queuedMessageIds.includes(item.id) &&
+                                committed.metadata?.runId &&
+                                !isSending
+                                  ? () =>
+                                      handleRollbackMessage(
+                                        props.id,
+                                        props.content,
+                                        committed.metadata!.runId as string
+                                      )
+                                  : undefined
+                              }
                             />
                           )
                         }

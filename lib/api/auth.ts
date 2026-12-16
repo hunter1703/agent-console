@@ -1,18 +1,34 @@
-import { post, get } from './client';
+import { post, get, put } from './client';
 
-export interface LoginResponse {
-  token?: string; // The session cookie might be set directly by backend, but let's keep response extensible
+/**
+ * The caller's own user record, as `/v1/auth/me` returns it (backend `MeResponse`).
+ * `user` is null while the caller is not logged in.
+ */
+export interface MeUser {
+  id: string;
+  displayName?: string;
+  email?: string;
+  phone?: string;
+  [key: string]: unknown;
 }
 
-export interface ContextResponse {
-  requestId: string;
+export interface MeResponse {
   customerId: string;
-  caller: any;
+  user: MeUser | null;
+  /** The ids of every role mapped directly to the caller's principal. */
+  roleIds: string[];
+}
+
+/** The fields the caller may change about themselves. */
+export interface UpdateMeRequest {
+  displayName?: string;
+  email?: string;
+  phone?: string;
 }
 
 export const authApi = {
-  login: async (username: string, password: string): Promise<LoginResponse> => {
-    return post<LoginResponse>('/v1/auth/login', {
+  login: async (username: string, password: string): Promise<void> => {
+    return post<void>('/v1/auth/login', {
       type: 'password',
       username,
       password,
@@ -23,7 +39,7 @@ export const authApi = {
     return post<void>('/v1/auth/logout');
   },
 
-  me: async (): Promise<ContextResponse> => {
+  me: async (): Promise<MeResponse> => {
     let hasSession = false;
     if (typeof window !== 'undefined') {
       const expiry = localStorage.getItem('sessionExpiry');
@@ -33,6 +49,11 @@ export const authApi = {
         localStorage.removeItem('sessionExpiry');
       }
     }
-    return get<ContextResponse>('/v1/auth/me', { retries: hasSession ? 3 : 1 });
+    return get<MeResponse>('/v1/auth/me', { retries: hasSession ? 3 : 1 });
+  },
+
+  /** Change the caller's own name, email and phone; nothing else about the user can change here. */
+  updateMe: async (profile: UpdateMeRequest): Promise<MeUser> => {
+    return put<MeUser>('/v1/auth/me', profile);
   }
 };

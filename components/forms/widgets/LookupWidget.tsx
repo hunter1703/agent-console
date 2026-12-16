@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ChevronDown, X, Loader2, Check } from 'lucide-react'
+import { ChevronDown, X, Loader2, Check, RefreshCw } from 'lucide-react'
 import { springPresets, slideDown } from '@/lib/constants/animations'
 import { apiClient } from '@/lib/api/client'
 import type { LayoutField } from '@/lib/types/schema'
@@ -164,6 +164,28 @@ export function LookupWidget({
     }
   }
 
+  // Drop what is kept for this lookup, then list again
+  const handleRefresh = async () => {
+    const refreshKey = field.lookup?.refreshKey
+    if (!refreshKey) return
+    const separator = refreshKey.indexOf(':')
+    const cacheName = refreshKey.substring(0, separator)
+    const key = evaluateExpression(refreshKey.substring(separator + 1))
+    if (!key) return
+
+    setIsLoading(true)
+    try {
+      await apiClient.post(`/v1/refresh?key=${encodeURIComponent(`${cacheName}:${key}`)}`, {})
+    } catch (err) {
+      console.error('Refresh error:', err)
+    }
+    setOptions([])
+    setIsLoading(false)
+    if (isOpen) {
+      loadOptions()
+    }
+  }
+
   // Handle dropdown open
   const handleFocus = () => {
     if (!disabled) {
@@ -312,8 +334,26 @@ export function LookupWidget({
                 </div>
               ) : (
                 <div className="max-h-64 overflow-y-auto">
+                  {/* An option list the backend builds from a remote source is kept for a while,
+                      so it offers to drop what is kept and list again. */}
+                  {field.lookup?.refreshKey && (
+                    <div className="flex items-center justify-between px-3 py-2 border-b border-border-subtle bg-surface-hover/40">
+                      <span className="text-xs text-text-tertiary">Refresh</span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleRefresh()
+                        }}
+                        title="Refresh the list"
+                        aria-label="Refresh the list"
+                        className="p-1.5 rounded-md hover:bg-surface-hover transition-colors"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 text-text-tertiary hover:text-text-primary ${isLoading ? 'animate-spin' : ''}`} />
+                      </button>
+                    </div>
+                  )}
 
-                  
                   {/* Options list */}
                   {options.map(option => {
                     const selected = isSelected(option.id)

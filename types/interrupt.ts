@@ -3,7 +3,7 @@
  * Types for human intervention and interrupt requests
  */
 
-export type InterruptType = 'DECISION' | 'TEXT' | 'MULTIPLE_CHOICE'
+export type InterruptType = 'DECISION' | 'TEXT'
 
 export type InterruptStatus = 'pending' | 'resolved' | 'rejected'
 
@@ -19,9 +19,8 @@ export interface InterruptRequest {
   type: InterruptType
   question: string
   status: InterruptStatus
-  options?: InterruptOption[] // For MULTIPLE_CHOICE
+  options?: InterruptOption[] // The choices of a TEXT question
   allowCustomAnswer?: boolean
-  isMultiSelect?: boolean
   answer?: string // User's answer
   resolvedAt?: string // ISO timestamp
   linkedToolCallId?: string // ID of the tool call that triggered this — the backend never sends
