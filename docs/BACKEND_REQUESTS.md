@@ -24,3 +24,25 @@ Endpoints requested by the `feature/feel-good-ui` frontend without modifying exi
     ]
   }
   ```
+
+## 2. User Memory Panel & Undo (`NEXT_PUBLIC_ENABLE_MEMORY_API` / `NEXT_PUBLIC_ENABLE_MEMORY_PANEL`)
+
+- **List memories:** `GET /v1/memory`
+  - **Response:**
+    ```json
+    {
+      "items": [
+        {
+          "id": "mem-1",
+          "subject": "Your Business",
+          "fact": "Shop name is Sunrise Bakery, open Tuesday to Sunday",
+          "source": "Chat with Marketing Helper",
+          "createdAt": "2026-12-15T10:00:00Z"
+        }
+      ]
+    }
+    ```
+- **Save memory:** `POST /v1/memory` (body: `{ subject, fact, source, sessionId? }`)
+- **Forget / Undo memory:** `DELETE /v1/memory/{memoryId}` (returns `200` or `204`)
+- **Optional live chat SSE event:** `CUSTOM` event `memory_saved` with `{ memoryId, subject, fact, source, createdAt }` so the chat UI can display `"I'll remember that · Undo"` in real time.
+
