@@ -32,7 +32,7 @@ Record of checks run on `feature/feel-good-ui` before making UI changes:
 - [x] **Task 8 — Split `app/chat/page.tsx`:** Break ~1,190-line file into smaller components and hooks with no behavior change (verified via lint, typecheck, and Vitest chat/SSE suite; Playwright chat E2E could not run because `ms-playwright` browser binary is missing and `localhost:8080` backend is offline).
 - [x] **Task 9 — Warm start screen (`components/chat/EmptyState.tsx`):** Time-of-day greeting with first name (`"Good evening, Megh"`), agent avatar/name/role, 3 agent-appropriate starter prompts (backend prompts if present, otherwise built from description/defaults; never `"Write some code"` for non-coding agents).
 - [x] **Task 10 — Plain-word progress & Stop button:** Friendly one-line status on tool/plan cards (`"Searching the web…"`, `"Found 12 sources"`, `"Writing your answer"`) with technical details behind `"Show details"`, plus clear Stop button while working.
-- [ ] **Task 11 — Answer actions under finished agent messages:** `Copy`, `Share` (Web Share API + WhatsApp fallback), `Make shorter`, `Translate` (`Hindi`, `Gujarati`), and thumbs up / thumbs down.
+- [x] **Task 11 — Answer actions under finished agent messages:** `Copy`, `Share` (Web Share API + WhatsApp fallback), `Make shorter`, `Translate` (`Hindi`, `Gujarati`), and thumbs up / thumbs down.
 
 ## Control and Ease
 

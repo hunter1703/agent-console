@@ -97,6 +97,8 @@ export interface ChatTimelineProps {
   resolveAgentName: (agentId?: string) => string
   onUnsendMessage: (messageId: string) => void
   onRollbackMessage: (messageId: string, content: string, runId: string) => void
+  onFollowUp?: (prompt: string) => void
+  actionsDisabled?: boolean
   onDismissCorrection: (correctionId: string) => void
 }
 
@@ -117,6 +119,8 @@ export function ChatTimeline({
   resolveAgentName,
   onUnsendMessage,
   onRollbackMessage,
+  onFollowUp,
+  actionsDisabled = false,
   onDismissCorrection,
 }: ChatTimelineProps) {
   const estimateTimelineItemSize = useCallback(
@@ -214,6 +218,8 @@ export function ChatTimeline({
             isClusteredWithPrevious={isClusteredWithPrevious}
             queued={queuedMessageIds.includes(item.id)}
             onUnsend={() => onUnsendMessage(item.id)}
+            onFollowUp={props.sender === 'agent' ? onFollowUp : undefined}
+            actionsDisabled={actionsDisabled}
             onRollback={
               props.sender === 'user' &&
               !queuedMessageIds.includes(item.id) &&

@@ -140,6 +140,8 @@ function ChatPageContent() {
                   resolveAgentName={chat.resolveAgentName}
                   onUnsendMessage={chat.handleUnsendMessage}
                   onRollbackMessage={chat.handleRollbackMessage}
+                  onFollowUp={(prompt) => chat.handleSendMessage(prompt)}
+                  actionsDisabled={chat.isSending || chat.isStreaming || chat.isInputDisabled}
                   onDismissCorrection={chat.removeCorrectionEvent}
                 />
               ) : undefined
