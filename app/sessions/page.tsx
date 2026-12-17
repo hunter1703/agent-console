@@ -28,6 +28,7 @@ import { queryKeys } from '@/lib/query/client'
 import { useUIStore, useToasts, useDialogs } from '@/lib/store/ui'
 import { springPresets } from '@/lib/constants/animations'
 import { formatRelativeTime } from '@/lib/utils/formatDate'
+import { getSessionCountLabel } from '@/lib/utils/sessions'
 import { cn } from '@/lib/utils'
 
 type SortOption = 'newest' | 'oldest' | 'name' | 'agent'
@@ -114,7 +115,7 @@ export default function SessionsPage() {
   })
 
   const sessions = sessionsData?.items || []
-  const totalSessions = sessionsData?.totalElements || 0
+  const totalSessions = Math.max(sessions.length, sessionsData?.totalElements ?? 0)
   const totalPages = Math.ceil(totalSessions / ITEMS_PER_PAGE)
   
   // Extract unique agent IDs from sessions
@@ -170,6 +171,15 @@ export default function SessionsPage() {
   const filteredSessions = sessions.filter(session =>
     session.name.toLowerCase().includes(searchQuery.toLowerCase())
   )
+
+  const countLabel = getSessionCountLabel({
+    isLoading,
+    hasError: Boolean(loadError),
+    sessionsCount: sessions.length,
+    filteredCount: filteredSessions.length,
+    totalElements: sessionsData?.totalElements,
+    searchQuery,
+  })
 
   // Generate a consistent color for the agent based on agent name
   const getAgentColor = (agentId?: string) => {
@@ -295,13 +305,7 @@ export default function SessionsPage() {
           <ScrollReveal>
             <div className="flex-shrink-0 flex items-center justify-between mb-6">
               <div className="text-sm text-text-tertiary">
-                {totalSessions === 0 ? (
-                  'No sessions'
-                ) : searchQuery ? (
-                  `${filteredSessions.length} of ${totalSessions} sessions matching "${searchQuery}"`
-                ) : (
-                  `${totalSessions} ${totalSessions === 1 ? 'session' : 'sessions'}`
-                )}
+                {countLabel}
               </div>
               
               {totalPages > 1 && (
