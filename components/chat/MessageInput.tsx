@@ -14,11 +14,13 @@
  */
 
 import { useState, useRef, useEffect, KeyboardEvent } from 'react'
-import { motion } from 'framer-motion'
-import { Send, Paperclip, X, Square } from 'lucide-react'
+import { Send, Paperclip, X, Square, Mic, MicOff } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { springPresets } from '@/lib/constants/animations'
-import { useReducedMotion } from '@/lib/hooks/useReducedMotion'
+import {
+  useSpeechRecognition,
+  VOICE_LANGUAGES,
+  type VoiceLanguageCode,
+} from '@/lib/hooks/useSpeechRecognition'
 
 export interface MessageInputProps {
   value?: string
@@ -42,11 +44,9 @@ export function MessageInput({
   className,
 }: MessageInputProps) {
   const [internalValue, setInternalValue] = useState('')
-  const { shouldAnimate } = useReducedMotion()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [isFocused, setIsFocused] = useState(false)
-  const [isHovered, setIsHovered] = useState(false)
   const [attachments, setAttachments] = useState<Array<{ type: 'file'; fileDetails: import('@/lib/api/services').FileDetails; preview?: string }>>([])
   // Kept in sync so the unmount-cleanup effect below (deliberately empty deps — it must run
   // only once, on unmount) can read the *latest* attachments instead of the empty array
@@ -60,6 +60,23 @@ export function MessageInput({
   // Use controlled or uncontrolled value
   const value = controlledValue !== undefined ? controlledValue : internalValue
   const setValue = onChange || setInternalValue
+
+  const {
+    isListening,
+    language,
+    setLanguage,
+    errorMessage: voiceError,
+    clearError: clearVoiceError,
+    toggleListening,
+  } = useSpeechRecognition({
+    onFinalTranscript: (transcript) => {
+      const current = value.trim()
+      setValue(current ? `${current} ${transcript}` : transcript)
+    },
+  })
+
+  const activeLanguageLabel =
+    VOICE_LANGUAGES.find(item => item.code === language)?.label ?? 'English'
 
   // Simplified disabled state - trust the props
   const isInputDisabled = disabled || isStreaming
@@ -258,32 +275,32 @@ export function MessageInput({
 
       {/* Textarea Container with minimal styling */}
       <div
-        onMouseEnter={() => setIsHovered(true)}
-        onMouseLeave={() => setIsHovered(false)}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         className={cn(
-          'relative flex items-end gap-3',
-          'px-4 py-3',
+          'relative flex items-end gap-2',
+          'px-3 py-2.5 md:px-4 md:py-3',
           'rounded-lg',
           'bg-surface',
           'border border-border-subtle',
           'transition-colors duration-200',
           isFocused && 'border-primary/50',
+          isListening && 'border-primary ring-2 ring-primary/20',
           isDragOver && 'border-primary bg-primary/5',
           isInputDisabled && 'opacity-60'
         )}
       >
         {/* Attach Button */}
         <button
+          type="button"
           onClick={handleAttachClick}
           disabled={isInputDisabled || isProcessingFile}
           className={cn(
-            'flex-shrink-0 w-8 h-8 rounded-md',
+            'flex-shrink-0 min-w-11 min-h-11 rounded-md',
             'flex items-center justify-center',
             'transition-colors duration-200',
-            'text-text-tertiary hover:text-text-secondary hover:bg-surface-hover',
+            'text-text-tertiary hover:text-text-secondary hover:bg-surface-hover cursor-pointer',
             isInputDisabled && 'cursor-not-allowed opacity-40'
           )}
           aria-label="Attach file"
@@ -291,7 +308,7 @@ export function MessageInput({
           {isProcessingFile ? (
             <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
           ) : (
-            <Paperclip size={16} />
+            <Paperclip size={16} aria-hidden="true" />
           )}
         </button>
 
@@ -320,6 +337,47 @@ export function MessageInput({
             maxHeight: '120px',
           }}
         />
+
+        {/* Voice Language + Microphone Controls */}
+        {!isStreaming && (
+          <div className="flex items-center gap-1 flex-shrink-0">
+            <select
+              aria-label="Voice language"
+              value={language}
+              onChange={(e) => setLanguage(e.target.value as VoiceLanguageCode)}
+              disabled={isInputDisabled || isListening}
+              className="min-h-11 max-w-20 rounded-md bg-transparent px-1.5 text-xs font-medium text-text-secondary hover:text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer disabled:opacity-40"
+            >
+              {VOICE_LANGUAGES.map((lang) => (
+                <option key={lang.code} value={lang.code}>
+                  {lang.label}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              onClick={toggleListening}
+              disabled={isInputDisabled}
+              aria-pressed={isListening}
+              aria-label={isListening ? 'Stop voice typing' : 'Start voice typing'}
+              className={cn(
+                'flex-shrink-0 min-w-11 min-h-11 rounded-md',
+                'flex items-center justify-center transition-colors duration-200 cursor-pointer',
+                isListening
+                  ? 'bg-error/15 text-error animate-pulse'
+                  : 'text-text-tertiary hover:text-text-primary hover:bg-surface-hover',
+                isInputDisabled && 'cursor-not-allowed opacity-40'
+              )}
+            >
+              {isListening ? (
+                <MicOff size={16} aria-hidden="true" />
+              ) : (
+                <Mic size={16} aria-hidden="true" />
+              )}
+            </button>
+          </div>
+        )}
 
         {/* Send or Stop Button */}
         {isStreaming && onStop ? (
@@ -367,9 +425,38 @@ export function MessageInput({
         )}
       </div>
 
+      {/* Listening Status */}
+      {isListening && (
+        <div
+          role="status"
+          className="mt-2 flex items-center gap-2 text-xs font-medium text-primary"
+        >
+          <span className="w-2 h-2 rounded-full bg-error animate-pulse" aria-hidden="true" />
+          <span>Listening in {activeLanguageLabel}… Tap mic to stop</span>
+        </div>
+      )}
+
+      {/* Voice Error / Unsupported Browser Notice */}
+      {voiceError && (
+        <div
+          role="alert"
+          className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-border-subtle bg-surface px-3 py-2 text-xs text-text-secondary"
+        >
+          <span>{voiceError}</span>
+          <button
+            type="button"
+            onClick={clearVoiceError}
+            aria-label="Dismiss voice notice"
+            className="min-w-8 min-h-8 flex items-center justify-center rounded-md text-text-tertiary hover:text-text-primary cursor-pointer"
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
       {/* Keyboard Hint */}
-      {isFocused && !isStreaming && (
-        <div className="absolute -bottom-5 left-0 text-xs text-text-tertiary">
+      {isFocused && !isStreaming && !isListening && !voiceError && (
+        <div className="hidden md:block absolute -bottom-5 left-0 text-xs text-text-tertiary">
           Press Enter to send • Shift+Enter for new line • Drag & drop files
         </div>
       )}
