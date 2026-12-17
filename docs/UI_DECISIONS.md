@@ -6,3 +6,4 @@
 | 2026-12-17 | Recorded baseline failures in `docs/UI_PROGRESS.md` without modifying pre-existing failing tests | Avoid attributing pre-existing lint/unit/E2E environment failures to new tasks. |
 | 2026-12-17 | Added mobile bottom tab bar (`Home`, `Chats`, `Approvals`, `Memory`, `More`) + `More` sheet with `ThemeToggle`; hid both floating buttons below `md` (`768px`) | Prevents 5-link overflow and bottom-right overlapping buttons on 360px/390px screens while keeping desktop header and desktop floating shortcuts intact. |
 | 2026-12-17 | Created placeholder pages for `/approvals` and `/memory` | Prevents 404 when tapping the new mobile tabs before Tasks 12 and 16 are implemented. |
+| 2026-12-17 | Guarded all 6 demo routes via a shared `DevOnlyLayout` calling `notFound()` when `NODE_ENV !== 'development'` | Enforces 404 in production without duplicating route-guard logic or altering demo page code. |
