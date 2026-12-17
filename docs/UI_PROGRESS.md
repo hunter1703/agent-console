@@ -45,7 +45,7 @@ Record of checks run on `feature/feel-good-ui` before making UI changes:
 
 - [x] **Task 16 — Memory panel ("What I remember about you"):** Grouped facts with source and timestamp, `Forget` button with confirmation + receipt; backend API if available or feature-flagged adapter + `docs/BACKEND_REQUESTS.md`.
 - [x] **Task 17 — `"I'll remember that · Undo"` notice in chat:** Gentle inline notice when agent saves a memory (feature-flagged).
-- [ ] **Task 18 — New Home page (`app/dashboard/page.tsx`):** Today's summary cards (`chats handled`, `tasks done`, `approvals waiting`, `things learned`), agents as friendly cards grouped by job (most important first), test/internal agents hidden from normal users.
+- [x] **Task 18 — New Home page (`app/dashboard/page.tsx`):** Today's summary cards (`chats handled`, `tasks done`, `approvals waiting`, `things learned`), agents as friendly cards grouped by job (most important first), test/internal agents hidden from normal users.
 - [ ] **Task 19 — Small celebrations for real wins only:** Sparingly use existing confetti effect (first task completed, all approvals cleared).
 
 ## Blocked

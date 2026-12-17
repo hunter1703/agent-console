@@ -1,0 +1,131 @@
+import '@testing-library/jest-dom/vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import React from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import DashboardPage from '../page'
+import { useAuthStore } from '@/lib/store/auth'
+import { useInterruptStore } from '@/lib/stores/interruptStore'
+
+const mockPush = vi.fn()
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: mockPush }),
+}))
+
+vi.mock('@/lib/api/services', () => ({
+  listAgents: vi.fn().mockResolvedValue({
+    items: [
+      {
+        id: 'social-1',
+        agentId: 'social-1',
+        name: 'Social Writer',
+        description: 'Writes Instagram captions and weekly campaigns',
+        metadata: { featured: true },
+        createdTime: new Date().toISOString(),
+        updatedTime: new Date().toISOString(),
+      },
+      {
+        id: 'test-eval',
+        agentId: 'test-eval',
+        name: 'Internal Test Agent',
+        description: 'Debug eval agent',
+        createdTime: new Date().toISOString(),
+        updatedTime: new Date().toISOString(),
+      },
+    ],
+  }),
+  listSessions: vi.fn().mockResolvedValue({
+    items: [
+      {
+        id: 'sess-today',
+        name: 'Draft Instagram launch',
+        status: 'COMPLETED',
+        messageCount: 4,
+        createdTime: new Date().toISOString(),
+        updatedTime: new Date().toISOString(),
+      },
+    ],
+  }),
+}))
+
+vi.mock('@/lib/api/memory', () => ({
+  ENABLE_MEMORY_PANEL: true,
+  listMemories: vi.fn().mockResolvedValue([
+    { id: 'm1', subject: 'Your Business', fact: 'Sunrise Bakery', source: 'Chat', createdAt: new Date().toISOString() },
+  ]),
+}))
+
+vi.mock('framer-motion', () => {
+  const MOTION_PROPS = new Set([
+    'whileHover',
+    'whileTap',
+    'initial',
+    'animate',
+    'exit',
+    'transition',
+  ])
+
+  const cache = new Map<string, React.ComponentType<Record<string, unknown>>>()
+  const getMotionComponent = (tag: string) => {
+    if (!cache.has(tag)) {
+      const MotionComponent = React.forwardRef<HTMLElement, Record<string, unknown>>(
+        ({ children, ...rest }, ref) => {
+          const domProps = Object.fromEntries(
+            Object.entries(rest).filter(([key]) => !MOTION_PROPS.has(key))
+          )
+          return React.createElement(tag, { ...domProps, ref }, children as React.ReactNode)
+        }
+      )
+      MotionComponent.displayName = `motion.${tag}`
+      cache.set(tag, MotionComponent)
+    }
+    return cache.get(tag)!
+  }
+
+  return {
+    motion: new Proxy(
+      {},
+      {
+        get: (_target, prop: string) => getMotionComponent(prop),
+      }
+    ),
+    AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  }
+})
+
+describe('DashboardPage (Home)', () => {
+  beforeEach(() => {
+    mockPush.mockReset()
+    useInterruptStore.getState().clearInterrupts()
+    useAuthStore.setState({
+      isAuthenticated: true,
+      isChecking: false,
+      user: { id: 'u1', displayName: 'Megh Thakkar' },
+      roleIds: ['user'],
+    })
+  })
+
+  it('renders today summary cards, grouped friendly assistant cards, and hides test agents from normal users', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <DashboardPage />
+      </QueryClientProvider>
+    )
+
+    expect(screen.getByText(/Good (morning|afternoon|evening), Megh/)).toBeInTheDocument()
+    expect(screen.getByText('Chats handled today')).toBeInTheDocument()
+    expect(screen.getByText('Tasks done')).toBeInTheDocument()
+    expect(screen.getByText('Approvals waiting')).toBeInTheDocument()
+    expect(screen.getByText('Things learned')).toBeInTheDocument()
+
+    expect(await screen.findByText('Social Writer')).toBeInTheDocument()
+    expect(screen.getByText('Top pick')).toBeInTheDocument()
+    expect(screen.getByText('Customer & Social')).toBeInTheDocument()
+    expect(screen.queryByText('Internal Test Agent')).not.toBeInTheDocument()
+  })
+})

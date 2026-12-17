@@ -1,41 +1,62 @@
 'use client'
 
 /**
- * Dashboard Page
- * 
- * Landing page showing agent management with primary actions.
- * Implements Task 2: Dashboard Landing Page Implementation
+ * Home Page (Dashboard)
+ *
+ * Calm, everyday-friendly overview: personal greeting, today's summary cards,
+ * and assistants grouped by job with the most helpful assistant first.
  */
 
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
-import { Plus, Bot } from 'lucide-react'
+import {
+  ArrowRight,
+  Bot,
+  CheckCircle2,
+  Clock,
+  MessageSquare,
+  Plus,
+  Sparkles,
+} from 'lucide-react'
 
+import { Avatar } from '@/components/common/Avatar'
 import { Button } from '@/components/common/Button'
 import { Card } from '@/components/common/Card'
-import { Skeleton } from '@/components/common/Skeleton'
-import { AgentsTable } from '@/components/dashboard/AgentsTable'
-import { ScrollReveal } from '@/components/common/ScrollReveal'
+import { FriendlyStateCard } from '@/components/common/FriendlyStateCard'
 import { PageTransition } from '@/components/common/PageTransition'
-
-import { listAgents } from '@/lib/api/services'
-import { queryKeys } from '@/lib/query/client'
-import { useUIStore } from '@/lib/store/ui'
+import { Skeleton } from '@/components/common/Skeleton'
+import { ENABLE_MEMORY_PANEL, listMemories } from '@/lib/api/memory'
+import { listAgents, listSessions } from '@/lib/api/services'
 import { springPresets } from '@/lib/constants/animations'
+import { getAgentDisplayName } from '@/lib/hooks/useAgentInfo'
+import { useReducedMotion } from '@/lib/hooks/useReducedMotion'
+import { queryKeys } from '@/lib/query/client'
+import { useAuthStore } from '@/lib/store/auth'
+import { useChatStore } from '@/lib/store/chat'
+import { useUIStore } from '@/lib/store/ui'
+import { useInterruptStore } from '@/lib/stores/interruptStore'
+import { cn } from '@/lib/utils/cn'
+import { formatFriendlyError } from '@/lib/utils/friendlyErrors'
+import { computeTodaySummary, groupAgentsByJob, isInternalOrTestAgent } from '@/lib/utils/homeDashboard'
+import { isAdminUser } from '@/lib/utils/roles'
+import { getTimeOfDayGreeting } from '@/lib/utils/starterPrompts'
 
 export default function DashboardPage() {
   const router = useRouter()
   const setPageTitle = useUIStore(state => state.setPageTitle)
-  
-  // Set page title
+  const { shouldAnimate } = useReducedMotion()
+  const user = useAuthStore(state => state.user)
+  const roleIds = useAuthStore(state => state.roleIds)
+  const isAdmin = isAdminUser(roleIds, user)
+  const approvalsWaiting = useInterruptStore(state => state.pendingCount)
+
   useEffect(() => {
-    document.title = 'Dashboard - Agent Console'
-    setPageTitle('Dashboard')
+    document.title = 'Home - Agent Console'
+    setPageTitle('Home')
   }, [setPageTitle])
 
-  // Load agents
   const {
     data: agentsData,
     isLoading: isLoadingAgents,
@@ -47,107 +68,262 @@ export default function DashboardPage() {
     staleTime: 5 * 60 * 1000,
   })
 
-  const agents = agentsData?.items || []
+  const { data: sessionsData } = useQuery({
+    queryKey: queryKeys.sessions.list({ sort: { field: 'updatedTime', order: 'DESC' } }),
+    queryFn: () => listSessions({ sort: { field: 'updatedTime', order: 'DESC' } }),
+    staleTime: 60 * 1000,
+  })
 
-  // Navigation handlers
-  const handleCreateAgent = () => {
-    router.push('/agents/new')
-  }
+  const { data: memories = [] } = useQuery({
+    queryKey: ['memories', 'list'],
+    queryFn: listMemories,
+    enabled: ENABLE_MEMORY_PANEL,
+    staleTime: 60 * 1000,
+  })
 
-  const handleCreateModel = () => {
-    router.push('/models/new')
-  }
+  const { orderedAgents, groups } = useMemo(
+    () =>
+      groupAgentsByJob(agentsData?.items || [], {
+        includeInternal: isAdmin,
+      }),
+    [agentsData, isAdmin]
+  )
 
-  const handleViewSessions = () => {
-    router.push('/sessions')
-  }
+  const summary = useMemo(
+    () =>
+      computeTodaySummary({
+        sessions: sessionsData?.items || [],
+        approvalsWaiting,
+        thingsLearned: memories.length,
+      }),
+    [sessionsData, approvalsWaiting, memories.length]
+  )
+
+  const userName = user?.displayName ?? (typeof user?.name === 'string' ? user.name : null)
+  const greeting = getTimeOfDayGreeting(userName)
+  const topAgentId = orderedAgents[0]?.id
 
   const handleAgentClick = (agentId: string) => {
-    // Clear any existing sessions to ensure we start a fresh chat
-    const { useChatStore } = require('@/lib/store/chat')
-    const chatStore = useChatStore.getState()
-    chatStore.clearAllSessions()
-    
-    // Navigate to new chat with the selected agent
+    useChatStore.getState().clearAllSessions()
     router.push(`/chat?agent=${agentId}`)
   }
 
+  const summaryCards = [
+    {
+      label: 'Chats handled today',
+      value: summary.chatsHandled,
+      icon: MessageSquare,
+      href: '/sessions',
+      tone: 'text-primary bg-primary/10',
+    },
+    {
+      label: 'Tasks done',
+      value: summary.tasksDone,
+      icon: CheckCircle2,
+      href: '/sessions',
+      tone: 'text-success bg-success/10',
+    },
+    {
+      label: 'Approvals waiting',
+      value: summary.approvalsWaiting,
+      icon: Clock,
+      href: '/approvals',
+      tone:
+        summary.approvalsWaiting > 0
+          ? 'text-warning bg-warning/15'
+          : 'text-text-secondary bg-surface-hover',
+    },
+    {
+      label: 'Things learned',
+      value: summary.thingsLearned,
+      icon: Sparkles,
+      href: '/memory',
+      tone: 'text-info bg-info/10',
+    },
+  ]
+
   return (
     <PageTransition pageKey="dashboard">
-      <div className="h-full flex flex-col bg-background">
-        <div className="flex-1 flex flex-col max-w-7xl mx-auto w-full px-6">
-          {/* Hero Section */}
-          <ScrollReveal>
-            <section className="mb-12">
-            </section>
-          </ScrollReveal>
+      <div className="min-h-full bg-background">
+        <div className="max-w-6xl mx-auto w-full px-4 md:px-6 py-8 space-y-10">
+          {/* Greeting */}
+          <section>
+            <p className="text-sm font-medium text-primary mb-1">{greeting}</p>
+            <h1 className="text-3xl font-bold text-text-primary">Here&apos;s your day</h1>
+            <p className="text-text-secondary mt-1">
+              Check what happened today or tap an assistant to get started.
+            </p>
+          </section>
 
-          {/* Agents Table */}
-          <ScrollReveal>
-            <section className="flex-1 min-h-0">
-              <div className="flex-shrink-0 flex items-center justify-between mb-6">
-                <div>
-                  <h2 className="text-2xl font-semibold text-text-primary">Your Agents</h2>
-                  <p className="text-text-tertiary mt-1">
-                    {agents.length} {agents.length === 1 ? 'agent' : 'agents'} available
-                  </p>
-                </div>
+          {/* Today's Summary Cards */}
+          <section aria-label="Today summary">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+              {summaryCards.map((card) => {
+                const Icon = card.icon
+                return (
+                  <button
+                    key={card.label}
+                    type="button"
+                    onClick={() => router.push(card.href)}
+                    className="text-left rounded-2xl border border-border-subtle bg-surface p-4 hover:border-border-medium hover:bg-surface-hover transition-colors cursor-pointer min-h-11"
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <span
+                        className={cn(
+                          'w-9 h-9 rounded-xl inline-flex items-center justify-center',
+                          card.tone
+                        )}
+                      >
+                        <Icon size={18} aria-hidden="true" />
+                      </span>
+                    </div>
+                    <div className="text-2xl font-bold text-text-primary tabular-nums">
+                      {card.value}
+                    </div>
+                    <div className="text-xs font-medium text-text-secondary mt-0.5">
+                      {card.label}
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          </section>
+
+          {/* Assistants Grouped by Job */}
+          <section aria-labelledby="assistants-heading" className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 id="assistants-heading" className="text-2xl font-semibold text-text-primary">
+                  Your Assistants
+                </h2>
+                <p className="text-sm text-text-tertiary mt-0.5">
+                  {orderedAgents.length}{' '}
+                  {orderedAgents.length === 1 ? 'assistant ready' : 'assistants ready'}
+                </p>
               </div>
+              {isAdmin && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon={<Plus size={16} />}
+                  onClick={() => router.push('/agents/new')}
+                  className="min-h-11"
+                >
+                  New Assistant
+                </Button>
+              )}
+            </div>
 
-              <div className="flex-1 min-h-0">
-                {isLoadingAgents ? (
-                  <div className="h-full overflow-y-auto">
-                    <Card className="p-4">
-                      <div className="space-y-3">
-                        {[...Array(5)].map((_, i) => (
-                          <div key={i} className="flex items-center gap-3 py-3">
-                            <Skeleton className="w-10 h-10 rounded-full" />
-                            <div className="flex-1 space-y-2">
-                              <Skeleton className="h-4 w-32" />
-                              <Skeleton className="h-3 w-full max-w-md" />
-                            </div>
-                            <Skeleton className="h-8 w-32" />
-                          </div>
-                        ))}
+            {isLoadingAgents ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {[...Array(6)].map((_, i) => (
+                  <Card key={i} className="p-5 space-y-3">
+                    <div className="flex items-center gap-3">
+                      <Skeleton className="w-11 h-11 rounded-full" />
+                      <div className="flex-1 space-y-2">
+                        <Skeleton className="h-4 w-28" />
+                        <Skeleton className="h-3 w-40" />
                       </div>
-                    </Card>
-                  </div>
-                ) : agentsError ? (
-                  <Card className="p-8 text-center h-full flex items-center justify-center">
-                    <div>
-                      <p className="text-error mb-4">Failed to load agents</p>
-                      <Button onClick={() => refetchAgents()} size="sm">
-                        Try Again
-                      </Button>
                     </div>
+                    <Skeleton className="h-10 w-full rounded-xl" />
                   </Card>
-                ) : agents.length === 0 ? (
-                  <Card className="p-12 text-center h-full flex items-center justify-center" data-testid="empty-agents">
-                    <div>
-                      <Bot size={64} className="mx-auto text-text-tertiary mb-6" />
-                      <h2 className="text-xl font-semibold text-text-primary mb-2">
-                        Create Your First Agent
-                      </h2>
-                      <p className="text-text-secondary mb-6">
-                        Agents are AI assistants you can customize for specific tasks
-                      </p>
-                      <Button onClick={handleCreateAgent} icon={<Plus size={16} />}>
-                        Create Agent
-                      </Button>
-                    </div>
-                  </Card>
-                ) : (
-                  <div className="h-full overflow-y-auto">
-                    <AgentsTable 
-                      agents={agents}
-                      onChatClick={handleAgentClick}
-                      pageSize={10}
-                    />
-                  </div>
-                )}
+                ))}
               </div>
-            </section>
-          </ScrollReveal>
+            ) : agentsError ? (
+              (() => {
+                const friendly = formatFriendlyError(agentsError, 'your assistants')
+                return (
+                  <FriendlyStateCard
+                    variant="error"
+                    title={friendly.title}
+                    description={friendly.message}
+                    actionLabel={friendly.actionLabel}
+                    onAction={() =>
+                      friendly.actionHref ? router.push(friendly.actionHref) : refetchAgents()
+                    }
+                  />
+                )
+              })()
+            ) : groups.length === 0 ? (
+              <FriendlyStateCard
+                testId="empty-agents"
+                icon={<Bot size={44} className="mx-auto text-primary mb-4" aria-hidden="true" />}
+                title="Set up your first assistant"
+                description="Create a helpful assistant to answer questions, draft messages, and manage daily tasks."
+                actionLabel="Create Assistant"
+                onAction={() => router.push('/agents/new')}
+              />
+            ) : (
+              <div className="space-y-8">
+                {groups.map((group) => (
+                  <div key={group.key} className="space-y-3">
+                    <h3 className="text-sm font-semibold uppercase tracking-wide text-text-tertiary">
+                      {group.label}
+                    </h3>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {group.agents.map((agent) => {
+                        const displayName = getAgentDisplayName(agent)
+                        const isTop = agent.id === topAgentId
+                        const isInternal = isInternalOrTestAgent(agent)
+
+                        return (
+                          <motion.div
+                            key={agent.id}
+                            whileHover={shouldAnimate ? { y: -2 } : undefined}
+                            transition={shouldAnimate ? springPresets.snappy : { duration: 0 }}
+                            data-testid="agent-card"
+                          >
+                            <Card className="p-5 h-full flex flex-col justify-between gap-4 hover:border-border-medium transition-colors">
+                              <div>
+                                <div className="flex items-start gap-3 mb-3">
+                                  <Avatar
+                                    src={agent.avatar}
+                                    name={displayName}
+                                    size="md"
+                                    variant="agent"
+                                  />
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      <h4 className="text-base font-semibold text-text-primary truncate">
+                                        {displayName}
+                                      </h4>
+                                      {isTop && (
+                                        <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-primary/15 text-primary">
+                                          Top pick
+                                        </span>
+                                      )}
+                                      {isInternal && (
+                                        <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface-hover text-text-tertiary">
+                                          Internal
+                                        </span>
+                                      )}
+                                    </div>
+                                    <p className="text-sm text-text-secondary mt-1 line-clamp-2 leading-relaxed">
+                                      {agent.description?.trim() || 'Ready to help with your daily tasks.'}
+                                    </p>
+                                  </div>
+                                </div>
+                              </div>
+
+                              <Button
+                                onClick={() => handleAgentClick(agent.id)}
+                                className="w-full min-h-11 justify-between"
+                                icon={<ArrowRight size={16} />}
+                                iconPosition="right"
+                              >
+                                Chat with {displayName}
+                              </Button>
+                            </Card>
+                          </motion.div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
       </div>
     </PageTransition>
