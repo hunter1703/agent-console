@@ -28,6 +28,7 @@ import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { springPresets } from '@/lib/constants/animations'
 import { useReducedMotion } from '@/lib/hooks/useReducedMotion'
 import { useTheme } from '@/lib/hooks/useTheme'
+import { useInterruptStore } from '@/lib/stores/interruptStore'
 import { cn } from '@/lib/utils/cn'
 import { isChatOrSessionRoute, matchesRoutePrefix } from '@/lib/utils/routes'
 
@@ -114,6 +115,7 @@ export function Header() {
   const router = useRouter()
   const { theme } = useTheme()
   const { prefersReducedMotion } = useReducedMotion()
+  const pendingApprovalCount = useInterruptStore(state => state.pendingCount)
   const [moreOpen, setMoreOpen] = useState(false)
 
   const isActive = (href: string) => {
@@ -296,7 +298,18 @@ export function Header() {
                 )}
                 aria-current={active ? 'page' : undefined}
               >
-                <Icon size={20} aria-hidden="true" />
+                <span className="relative inline-flex">
+                  <Icon size={20} aria-hidden="true" />
+                  {item.href === '/approvals' && pendingApprovalCount > 0 && (
+                    <span
+                      data-testid="approvals-badge"
+                      aria-label={`${pendingApprovalCount} pending approvals`}
+                      className="absolute -top-1.5 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-primary text-white text-[10px] font-bold leading-4 text-center"
+                    >
+                      {pendingApprovalCount > 99 ? '99+' : pendingApprovalCount}
+                    </span>
+                  )}
+                </span>
                 <span className="text-xs leading-none truncate max-w-full">{item.name}</span>
               </a>
             )

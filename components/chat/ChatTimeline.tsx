@@ -338,6 +338,7 @@ export function ChatTimeline({
             linkedToolName={linkedToolName}
             sessionId={activeSessionId}
             agentName={agentName}
+            onEditSubmit={(_item, editNote) => onFollowUp?.(editNote)}
           />
         </div>
       )

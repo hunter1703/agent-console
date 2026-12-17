@@ -6,6 +6,7 @@ import React from 'react'
 import { Header } from '../Header'
 import { FloatingDashboardButton } from '../FloatingDashboardButton'
 import { FloatingThemeToggle } from '../FloatingThemeToggle'
+import { useInterruptStore } from '@/lib/stores/interruptStore'
 
 const mockUsePathname = vi.fn<() => string>()
 const mockPush = vi.fn()
@@ -63,6 +64,7 @@ describe('Header, mobile tab bar, and floating controls', () => {
     mockUsePathname.mockReset()
     mockPush.mockReset()
     mockToggleTheme.mockReset()
+    useInterruptStore.getState().clearInterrupts()
   })
 
   it('renders desktop header and phone bottom tab bar on /sessions', () => {
@@ -141,5 +143,22 @@ describe('Header, mobile tab bar, and floating controls', () => {
 
     expect(screen.queryByRole('banner')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Go to Dashboard' })).toBeInTheDocument()
+  })
+
+  it('shows pending approval badge count on mobile Approvals tab', () => {
+    mockUsePathname.mockReturnValue('/dashboard')
+    useInterruptStore.getState().addInterrupt({
+      id: 'int-badge-1',
+      sessionId: 'sess-1',
+      type: 'DECISION',
+      question: 'Post this on Instagram?',
+      status: 'pending',
+      createdAt: '2026-12-17T12:00:00Z',
+    })
+
+    render(<Header />)
+
+    const badge = screen.getByTestId('approvals-badge')
+    expect(badge).toHaveTextContent('1')
   })
 })
