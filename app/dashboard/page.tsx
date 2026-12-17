@@ -7,7 +7,7 @@
  * and assistants grouped by job with the most helpful assistant first.
  */
 
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
@@ -27,6 +27,8 @@ import { Card } from '@/components/common/Card'
 import { FriendlyStateCard } from '@/components/common/FriendlyStateCard'
 import { PageTransition } from '@/components/common/PageTransition'
 import { Skeleton } from '@/components/common/Skeleton'
+import { WinCelebration } from '@/components/common/WinCelebration'
+import { claimOneTimeCelebration } from '@/lib/utils/celebrations'
 import { ENABLE_MEMORY_PANEL, listMemories } from '@/lib/api/memory'
 import { listAgents, listSessions } from '@/lib/api/services'
 import { springPresets } from '@/lib/constants/animations'
@@ -51,6 +53,7 @@ export default function DashboardPage() {
   const roleIds = useAuthStore(state => state.roleIds)
   const isAdmin = isAdminUser(roleIds, user)
   const approvalsWaiting = useInterruptStore(state => state.pendingCount)
+  const [celebrateFirstWin, setCelebrateFirstWin] = useState(false)
 
   useEffect(() => {
     document.title = 'Home - Agent Console'
@@ -99,6 +102,12 @@ export default function DashboardPage() {
     [sessionsData, approvalsWaiting, memories.length]
   )
 
+  useEffect(() => {
+    if (summary.tasksDone >= 1 && claimOneTimeCelebration('first_task_completed')) {
+      setCelebrateFirstWin(true)
+    }
+  }, [summary.tasksDone])
+
   const userName = user?.displayName ?? (typeof user?.name === 'string' ? user.name : null)
   const greeting = getTimeOfDayGreeting(userName)
   const topAgentId = orderedAgents[0]?.id
@@ -144,6 +153,7 @@ export default function DashboardPage() {
 
   return (
     <PageTransition pageKey="dashboard">
+      <WinCelebration active={celebrateFirstWin} onComplete={() => setCelebrateFirstWin(false)} />
       <div className="min-h-full bg-background">
         <div className="max-w-6xl mx-auto w-full px-4 md:px-6 py-8 space-y-10">
           {/* Greeting */}

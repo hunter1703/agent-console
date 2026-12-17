@@ -1,23 +1,27 @@
 'use client'
 
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, CheckCircle2 } from 'lucide-react'
 import { Button } from '@/components/common/Button'
 import { Card } from '@/components/common/Card'
 import { PageTransition } from '@/components/common/PageTransition'
+import { WinCelebration } from '@/components/common/WinCelebration'
 import { InterruptRequestCard } from '@/components/chat/InterruptRequestCard'
 import { ENABLE_APPROVALS_API, listPendingApprovals, type PendingApprovalItem } from '@/lib/api/approvals'
 import { listAgents, listSessions } from '@/lib/api/services'
 import { queryKeys } from '@/lib/query/client'
-import { useUIStore } from '@/lib/store/ui'
+import { useToasts, useUIStore } from '@/lib/store/ui'
 import { useInterruptStore } from '@/lib/stores/interruptStore'
 
 export default function ApprovalsPage() {
   const router = useRouter()
   const setPageTitle = useUIStore(state => state.setPageTitle)
+  const { success } = useToasts()
   const interruptsMap = useInterruptStore(state => state.interrupts)
+  const hadPendingRef = useRef(false)
+  const [showCelebration, setShowCelebration] = useState(false)
 
   useEffect(() => {
     document.title = 'Approvals - Agent Console'
@@ -83,8 +87,19 @@ export default function ApprovalsPage() {
     )
   }, [remoteApprovals, interruptsMap, sessionNameById, agentNameById])
 
+  useEffect(() => {
+    if (pendingApprovals.length > 0) {
+      hadPendingRef.current = true
+    } else if (hadPendingRef.current && !isLoadingRemote) {
+      hadPendingRef.current = false
+      setShowCelebration(true)
+      success('All caught up!', 'You cleared every waiting approval.')
+    }
+  }, [pendingApprovals.length, isLoadingRemote, success])
+
   return (
     <PageTransition pageKey="approvals">
+      <WinCelebration active={showCelebration} onComplete={() => setShowCelebration(false)} />
       <div className="min-h-full bg-background">
         <div className="max-w-4xl mx-auto px-4 md:px-6 py-8">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
