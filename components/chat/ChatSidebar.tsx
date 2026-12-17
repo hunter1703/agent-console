@@ -1,0 +1,110 @@
+'use client'
+
+import { useRouter } from 'next/navigation'
+import { Plus } from 'lucide-react'
+import { Button } from '@/components/common/Button'
+import { AgentList, SessionList, Sidebar, SidebarToggle } from '@/components/sidebar'
+import type { Agent, PaginatedResult, Session } from '@/lib/api/services'
+import { useChatStore } from '@/lib/store/chat'
+
+export interface ChatSidebarProps {
+  isCollapsed: boolean
+  onToggleCollapse: () => void
+  sidebarView: 'agents' | 'chats'
+  onSidebarViewChange: (view: 'agents' | 'chats') => void
+  sessionsData?: PaginatedResult<Session>
+  agentsData?: PaginatedResult<Agent>
+  isLoadingSessions: boolean
+  isLoadingAgents: boolean
+  activeSessionId?: string
+  activeAgentId?: string
+  onNewChat: () => void
+}
+
+export function ChatSidebar({
+  isCollapsed,
+  onToggleCollapse,
+  sidebarView,
+  onSidebarViewChange,
+  sessionsData,
+  agentsData,
+  isLoadingSessions,
+  isLoadingAgents,
+  activeSessionId,
+  activeAgentId,
+  onNewChat,
+}: ChatSidebarProps) {
+  const router = useRouter()
+
+  return (
+    <Sidebar
+      isOpen={true}
+      isCollapsed={isCollapsed}
+      onClose={() => {}}
+      onToggleCollapse={onToggleCollapse}
+      header={
+        <div className="space-y-4">
+          <h1 className="text-xl font-bold text-text-primary">Agent Console</h1>
+
+          <SidebarToggle activeView={sidebarView} onViewChange={onSidebarViewChange} />
+
+          <Button
+            variant="primary"
+            icon={<Plus size={16} />}
+            onClick={() => {
+              if (sidebarView === 'chats') {
+                onNewChat()
+              } else {
+                router.push('/agents/new')
+              }
+            }}
+            className="w-full"
+          >
+            {sidebarView === 'chats' ? 'New Chat' : 'New Agent'}
+          </Button>
+        </div>
+      }
+    >
+      {sidebarView === 'chats' ? (
+        <SessionList
+          sessions={(sessionsData?.items || []).map((s) => {
+            const sessionAgent = (agentsData?.items || []).find((a) => a.id === s.agentId)
+            const extra = s as Session & { agentName?: string; lastMessage?: string }
+            return {
+              id: s.id,
+              sessionTitle: s.name || 'Untitled Session',
+              agentName: sessionAgent?.name || extra.agentName || 'Agent',
+              agentId: s.agentId,
+              lastMessage: extra.lastMessage || s.name || 'Untitled Session',
+              lastActivity: new Date(s.updatedTime || s.createdTime || Date.now()),
+            }
+          })}
+          activeSessionId={activeSessionId}
+          isLoading={isLoadingSessions}
+          onSessionClick={(clickedSessionId) => {
+            router.replace(`/chat?session=${clickedSessionId}`, { scroll: false })
+          }}
+          onSessionDelete={async (deletedSessionId) => {
+            console.log('Delete session:', deletedSessionId)
+          }}
+          onCreateSession={onNewChat}
+        />
+      ) : (
+        <AgentList
+          agents={(agentsData?.items || []).map((a) => ({
+            id: a.id,
+            name: a.name,
+            description: a.description,
+            avatarUrl: a.avatar,
+          }))}
+          activeAgentId={activeAgentId}
+          isLoading={isLoadingAgents}
+          onAgentClick={(selectedAgentId: string) => {
+            useChatStore.getState().clearAllSessions()
+            router.push(`/chat?agent=${selectedAgentId}`)
+          }}
+        />
+      )}
+    </Sidebar>
+  )
+}

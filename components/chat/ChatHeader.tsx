@@ -1,0 +1,53 @@
+'use client'
+
+import { useRouter } from 'next/navigation'
+import { Button } from '@/components/common/Button'
+import { TokenUsageBadge } from '@/components/chat/TokenUsageBadge'
+import { getAgentDisplayName } from '@/lib/hooks/useAgentInfo'
+import type { Agent, Session } from '@/lib/api/types'
+import type { TokenUsagePayload } from '@/lib/sse/events'
+
+export interface ChatHeaderProps {
+  displayAgent?: Pick<Agent, 'id' | 'name' | 'description'> | null
+  session?: Pick<Session, 'id' | 'name'> | null
+  modelCallUsage?: Record<string, TokenUsagePayload>
+}
+
+export function ChatHeader({ displayAgent, session, modelCallUsage }: ChatHeaderProps) {
+  const router = useRouter()
+
+  return (
+    <header className="flex-shrink-0 border-b border-border-subtle bg-surface">
+      <div className="max-w-4xl mx-auto px-4 md:px-6 py-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex-1 min-w-0">
+            <h1 className="text-xl font-semibold text-text-primary truncate">
+              {displayAgent
+                ? `Chat with ${getAgentDisplayName(displayAgent)}`
+                : session
+                  ? session.name
+                  : 'Chat'}
+            </h1>
+            {displayAgent?.description && (
+              <p className="text-sm text-text-tertiary mt-1 line-clamp-2">
+                {displayAgent.description}
+              </p>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3 flex-shrink-0">
+            <TokenUsageBadge usage={modelCallUsage} />
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => router.push('/dashboard')}
+              className="text-xs text-text-tertiary hover:text-text-primary min-h-11"
+            >
+              ← Dashboard
+            </Button>
+          </div>
+        </div>
+      </div>
+    </header>
+  )
+}
