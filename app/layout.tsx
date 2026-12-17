@@ -1,5 +1,6 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import './globals.css'
+import { lightTheme } from '@/lib/constants/theme'
 import { ThemeProvider } from '@/components/providers/ThemeProvider'
 import { QueryProvider } from '@/components/providers/QueryProvider'
 import { UIProvider } from '@/components/providers/UIProvider'
@@ -15,7 +16,27 @@ import { Analytics } from '@vercel/analytics/next'
 
 export const metadata: Metadata = {
   title: 'Agent Console',
-  description: 'Modern, animated, user-friendly interface for AI agents',
+  description: 'Your personal workspace for helpful AI assistants',
+  applicationName: 'Agent Console',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'Agent Console',
+  },
+  icons: {
+    icon: [
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+      { url: '/icons/icon.svg', type: 'image/svg+xml' },
+    ],
+    apple: [{ url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
+}
+
+export const viewport: Viewport = {
+  themeColor: lightTheme.primary,
+  width: 'device-width',
+  initialScale: 1,
 }
 
 export default function RootLayout({
