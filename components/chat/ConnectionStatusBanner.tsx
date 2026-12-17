@@ -57,10 +57,10 @@ export function ConnectionStatusBanner({ isVisible, onReconnect }: ConnectionSta
               whileTap={{ scale: isReconnecting ? 1 : 0.95 }}
               transition={springPresets.snappy}
               className="
-                flex items-center gap-1.5 px-4 py-2 rounded-lg
+                flex items-center gap-1.5 min-h-11 px-4 py-2 rounded-lg
                 bg-error hover:bg-error/90 disabled:opacity-60
                 text-white text-sm font-medium
-                transition-colors duration-200
+                transition-colors duration-200 cursor-pointer
               "
             >
               <RefreshCw size={14} className={isReconnecting ? 'animate-spin' : ''} />

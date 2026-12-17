@@ -1,7 +1,7 @@
 'use client'
 
 import { motion, AnimatePresence } from 'framer-motion'
-import { AlertCircle } from 'lucide-react'
+import { AlertCircle, ChevronDown } from 'lucide-react'
 import { format } from 'date-fns'
 import { useState, memo } from 'react'
 import type { InterruptRequest } from '@/types/interrupt'
@@ -11,6 +11,7 @@ import { TextInterruptInput } from './TextInterruptInput'
 import { LinkedToolCall } from './LinkedToolCall'
 import { useInterruptStore } from '@/lib/stores/interruptStore'
 import { submitInterruptResponse } from '@/lib/api/interrupts'
+import { formatFriendlyApprovalQuestion } from '@/lib/utils/friendlyApprovals'
 import { cn } from '@/lib/utils'
 
 interface InterruptRequestCardProps {
@@ -19,6 +20,7 @@ interface InterruptRequestCardProps {
   linkedToolColor?: string
   sessionId?: string // Absent in demo mode
   agentName?: string // Display name of the agent that requested interrupt
+  onEditSubmit?: (interrupt: InterruptRequest, editNote: string) => void | Promise<void>
 }
 
 function InterruptRequestCardComponent({
@@ -27,16 +29,18 @@ function InterruptRequestCardComponent({
   linkedToolColor,
   sessionId,
   agentName,
+  onEditSubmit,
 }: InterruptRequestCardProps) {
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isEditing, setIsEditing] = useState(false)
+  const [editNote, setEditNote] = useState('')
+  const [showRawDetails, setShowRawDetails] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const updateInterrupt = useInterruptStore((state) => state.updateInterrupt)
 
   const isPending = interrupt.status === 'pending'
   const isResolved = interrupt.status === 'resolved'
-
-  const isBinaryDecision =
-    interrupt.type === 'DECISION' && (!interrupt.options || interrupt.options.length === 0)
+  const friendlyCopy = formatFriendlyApprovalQuestion(interrupt.question, linkedToolName)
 
   // ── Approve (DECISION) ──────────────────────────────────────────────
   const handleApprove = async () => {
@@ -75,6 +79,36 @@ function InterruptRequestCardComponent({
       updateInterrupt(interrupt.id, 'rejected')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to submit')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  // ── Edit (DECISION) ─────────────────────────────────────────────────
+  const handleSendEdit = async () => {
+    const trimmed = editNote.trim()
+    if (!trimmed) return
+
+    if (!sessionId) {
+      updateInterrupt(interrupt.id, 'rejected', trimmed)
+      await onEditSubmit?.(interrupt, trimmed)
+      setIsEditing(false)
+      return
+    }
+
+    setIsSubmitting(true)
+    setError(null)
+    try {
+      await submitInterruptResponse(sessionId, interrupt.id, {
+        kind: 'DECISION',
+        approved: false,
+      })
+      updateInterrupt(interrupt.id, 'rejected', trimmed)
+      await onEditSubmit?.(interrupt, trimmed)
+      setIsEditing(false)
+      setEditNote('')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to submit your edit')
     } finally {
       setIsSubmitting(false)
     }
@@ -163,7 +197,7 @@ function InterruptRequestCardComponent({
                 </motion.div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <h4 className="text-xs font-semibold text-amber-500">Input Required</h4>
+                    <h4 className="text-xs font-semibold text-amber-500">Needs your okay</h4>
                     {agentName && (
                       <span className="text-xs text-text-tertiary">from <span className="text-text-secondary font-medium">{agentName}</span></span>
                     )}
@@ -212,7 +246,32 @@ function InterruptRequestCardComponent({
         </AnimatePresence>
 
         {/* Question */}
-        <p className="text-sm text-text-primary mb-2 leading-snug pl-4">{interrupt.question}</p>
+        <p className="text-sm font-medium text-text-primary mb-2 leading-snug pl-4">
+          {friendlyCopy.question}
+        </p>
+
+        {friendlyCopy.wasRewritten && friendlyCopy.preview && (
+          <div className="pl-4 mb-2">
+            <button
+              type="button"
+              onClick={() => setShowRawDetails(prev => !prev)}
+              aria-expanded={showRawDetails}
+              className="inline-flex items-center gap-1 text-xs text-text-tertiary hover:text-text-primary transition-colors cursor-pointer"
+            >
+              <span>{showRawDetails ? 'Hide details' : 'Show details'}</span>
+              <ChevronDown
+                size={12}
+                className={cn('transition-transform duration-150', showRawDetails && 'rotate-180')}
+                aria-hidden="true"
+              />
+            </button>
+            {showRawDetails && (
+              <p className="mt-1.5 text-xs text-text-secondary bg-surface/80 rounded-lg p-2.5 border border-border-subtle whitespace-pre-wrap break-words">
+                {friendlyCopy.preview}
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Error */}
         <AnimatePresence>
@@ -238,13 +297,48 @@ function InterruptRequestCardComponent({
               exit={{ opacity: 0, scale: 0.97 }}
               transition={{ duration: 0.25, ease: 'easeOut' }}
             >
-              {interrupt.type === 'DECISION' && (
+              {interrupt.type === 'DECISION' && !isEditing && (
                 <BinaryDecisionInput
                   onConfirm={handleApprove}
                   onReject={handleDecline}
+                  onEdit={() => setIsEditing(true)}
                   disabled={isSubmitting}
                   isAnswered={false}
                 />
+              )}
+              {interrupt.type === 'DECISION' && isEditing && (
+                <div className="space-y-2 pt-1">
+                  <textarea
+                    value={editNote}
+                    onChange={(e) => setEditNote(e.target.value)}
+                    placeholder="Tell your assistant what to change..."
+                    aria-label="Edit request details"
+                    rows={2}
+                    disabled={isSubmitting}
+                    className="w-full rounded-lg border border-border-medium bg-surface px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:border-primary resize-none"
+                  />
+                  <div className="flex gap-2 justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsEditing(false)
+                        setEditNote('')
+                      }}
+                      disabled={isSubmitting}
+                      className="min-h-11 px-4 rounded-lg text-xs font-medium text-text-secondary hover:bg-surface-hover transition-colors cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSendEdit}
+                      disabled={isSubmitting || !editNote.trim()}
+                      className="min-h-11 px-4 rounded-lg text-xs font-semibold bg-primary text-white hover:bg-primary-hover transition-colors disabled:opacity-50 cursor-pointer"
+                    >
+                      Send edit
+                    </button>
+                  </div>
+                </div>
               )}
               {interrupt.type === 'TEXT' && (interrupt.options && interrupt.options.length > 0) && (
                 <MultipleChoiceInput

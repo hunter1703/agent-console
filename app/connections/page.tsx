@@ -16,8 +16,12 @@ import { Card } from '@/components/common/Card'
 import { Skeleton } from '@/components/common/Skeleton'
 import { SearchInput } from '@/components/sidebar/SearchInput'
 import { PageTransition } from '@/components/common/PageTransition'
+import { FriendlyStateCard } from '@/components/common/FriendlyStateCard'
+import { formatFriendlyError } from '@/lib/utils/friendlyErrors'
+import { AppLogo } from '@/components/common/AppLogo'
 
-import { listConnections, deleteConnection } from '@/lib/api/connections'
+import { listConnections, deleteConnection, type Connection } from '@/lib/api/connections'
+import { getFriendlyAppInfo } from '@/lib/constants/apps'
 import { useUIStore, useToasts, useDialogs } from '@/lib/store/ui'
 
 export default function ConnectionsPage() {
@@ -74,7 +78,7 @@ export default function ConnectionsPage() {
               <div className="mb-4 sm:mb-0">
                 <h1 className="text-3xl font-bold text-text-primary">Connections</h1>
                 <p className="text-text-tertiary mt-2">
-                  Manage how your agents reach external apps and MCP servers
+                  Connect apps like Gmail and Google Calendar so your assistants can use them
                 </p>
               </div>
               <Button
@@ -112,14 +116,21 @@ export default function ConnectionsPage() {
                 ))}
               </div>
             ) : loadError ? (
-              <Card className="p-8 text-center h-full flex items-center justify-center">
-                <div>
-                  <p className="text-error mb-4">Failed to load connections</p>
-                  <Button onClick={() => refetch()} size="sm">
-                    Try Again
-                  </Button>
-                </div>
-              </Card>
+              (() => {
+                const friendly = formatFriendlyError(loadError, 'your connected apps')
+                return (
+                  <FriendlyStateCard
+                    variant="error"
+                    title={friendly.title}
+                    description={friendly.message}
+                    actionLabel={friendly.actionLabel}
+                    onAction={() =>
+                      friendly.actionHref ? router.push(friendly.actionHref) : refetch()
+                    }
+                    className="h-full"
+                  />
+                )
+              })()
             ) : filteredConnections.length === 0 ? (
               <Card className="p-12 text-center h-full flex items-center justify-center">
                 {searchQuery ? (
@@ -139,8 +150,8 @@ export default function ConnectionsPage() {
                       Add Your First Connection
                     </h2>
                     <p className="text-text-secondary mb-6">
-                      A connection holds what an agent needs to reach an external app, such as an
-                      MCP server
+                      Connect your favorite apps so your assistants can help with emails, calendars,
+                      and daily tasks
                     </p>
                     <Button
                       icon={<Plus size={16} />}
@@ -153,22 +164,36 @@ export default function ConnectionsPage() {
               </Card>
             ) : (
               <div className="flex-1 overflow-y-auto border border-border-subtle rounded-xl">
-                {filteredConnections.map(connection => (
+                {filteredConnections.map(connection => {
+                  const appKey = (connection as Partial<Connection>).appName || connection.name
+                  const friendlyApp = getFriendlyAppInfo(appKey, connection.name)
+
+                  return (
                   <div
                     key={connection.id}
                     onClick={() => router.push(`/connections/${connection.id}`)}
-                    className="group hover:bg-surface-hover transition-colors cursor-pointer px-4 py-4 flex items-center justify-between border-b border-border-subtle last:border-b-0"
+                    className="group hover:bg-surface-hover transition-colors cursor-pointer px-4 py-4 flex items-center justify-between gap-3 border-b border-border-subtle last:border-b-0"
                   >
-                    <span className="font-medium text-text-primary text-sm truncate">
-                      {connection.name}
-                    </span>
+                    <div className="flex items-center gap-3 min-w-0">
+                      <AppLogo appId={appKey} fallbackName={connection.name} size="md" />
+                      <div className="min-w-0">
+                        <div className="font-medium text-text-primary text-sm truncate">
+                          {connection.name}
+                        </div>
+                        {(connection as Partial<Connection>).appName && (
+                          <div className="text-xs text-text-tertiary truncate">
+                            {friendlyApp.name}
+                          </div>
+                        )}
+                      </div>
+                    </div>
                     <div className="flex items-center gap-1">
                       <button
                         onClick={e => {
                           e.stopPropagation()
                           router.push(`/connections/${connection.id}`)
                         }}
-                        className="p-1.5 rounded-md text-text-tertiary opacity-0 group-hover:opacity-100 hover:text-text-primary hover:bg-surface-hover transition-colors cursor-pointer"
+                        className="min-w-11 min-h-11 flex items-center justify-center rounded-md text-text-tertiary md:opacity-0 group-hover:opacity-100 hover:text-text-primary hover:bg-surface-hover transition-colors cursor-pointer"
                         aria-label="Edit connection"
                       >
                         <Pencil size={14} />
@@ -182,14 +207,15 @@ export default function ConnectionsPage() {
                             () => deleteConnectionMutation.mutate(connection.id as string)
                           )
                         }}
-                        className="p-1.5 rounded-md text-text-tertiary opacity-0 group-hover:opacity-100 hover:text-error hover:bg-error/10 transition-colors cursor-pointer"
+                        className="min-w-11 min-h-11 flex items-center justify-center rounded-md text-text-tertiary md:opacity-0 group-hover:opacity-100 hover:text-error hover:bg-error/10 transition-colors cursor-pointer"
                         aria-label="Delete connection"
                       >
                         <Trash2 size={14} />
                       </button>
                     </div>
                   </div>
-                ))}
+                  )
+                })}
               </div>
             )}
           </div>

@@ -57,6 +57,8 @@ import {
 
 import { useChatStore } from '../store/chat'
 import { useInterruptStore } from '../stores/interruptStore'
+import { useMemoryNoticeStore } from '../stores/memoryNoticeStore'
+import { ENABLE_MEMORY_API, ENABLE_MEMORY_PANEL, saveMemory } from '../api/memory'
 import { canonicalStreamId } from './id'
 import { cleanMessageContent } from '../utils'
 
@@ -724,6 +726,26 @@ export class AGUIEventHandler {
         message: event.value.summary,
       })
       chatStore.addTimelineItem(sessionId, { type: 'correction', id: correctionId })
+    } else if (event.name === 'memory_saved' && ENABLE_MEMORY_PANEL) {
+      const val = ((event as { value?: Record<string, unknown> }).value || {}) as Record<string, unknown>
+      const memoryId = typeof val.memoryId === 'string' && val.memoryId ? val.memoryId : `mem-${Date.now()}`
+      const fact = typeof val.fact === 'string' ? val.fact : ''
+      const subject = typeof val.subject === 'string' ? val.subject : 'General'
+      const source =
+        typeof val.source === 'string'
+          ? val.source
+          : chatStore.sessions[sessionId]?.name || 'Recent chat'
+
+      if (fact) {
+        if (!ENABLE_MEMORY_API) {
+          void saveMemory({ id: memoryId, subject, fact, source, sessionId })
+        }
+        useMemoryNoticeStore.getState().addNotice(sessionId, {
+          memoryId,
+          fact,
+          subject,
+        })
+      }
     } else if (event.name === 'correction') {
       const correctionId = `correction-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
       const val = (event as any).value || {}

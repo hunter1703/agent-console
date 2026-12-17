@@ -20,8 +20,8 @@ export default function HomePage() {
   useEffect(() => {
     const checkAuth = async () => {
       try {
-        await authApi.me()
-        setAuthenticated(true)
+        const me = await authApi.me()
+        setAuthenticated(true, me)
         router.replace('/dashboard')
       } catch (error: any) {
         if (error?.status === 401 || error?.status === 403) {

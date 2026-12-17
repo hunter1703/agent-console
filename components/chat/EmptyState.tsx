@@ -2,151 +2,140 @@
 
 /**
  * Chat Empty State Component
- * 
- * Empty state with suggested prompts for starting conversations.
- * Clickable prompts populate the input field.
- * 
- * Design Philosophy:
- * - Welcoming and encouraging
- * - Clear call-to-action
- * - Smooth animations
+ *
+ * Warm start screen with a personal time-of-day greeting, agent identity,
+ * and 3 starter prompts tailored to the active assistant.
  */
 
 import { motion } from 'framer-motion'
-import { Sparkles, Code, HelpCircle, MessageSquare } from 'lucide-react'
-import { useState } from 'react'
-import { cn } from '@/lib/utils'
+import {
+  Briefcase,
+  Code,
+  Compass,
+  HelpCircle,
+  MessageSquare,
+  PenLine,
+  Sparkles,
+} from 'lucide-react'
+import { Avatar } from '@/components/common/Avatar'
+import type { Agent } from '@/lib/api/types'
 import { springPresets } from '@/lib/constants/animations'
+import { getAgentDisplayName } from '@/lib/hooks/useAgentInfo'
 import { useReducedMotion } from '@/lib/hooks/useReducedMotion'
-
-export interface SuggestedPrompt {
-  icon: React.ReactNode
-  text: string
-  prompt: string
-}
+import { useAuthStore } from '@/lib/store/auth'
+import { cn } from '@/lib/utils'
+import {
+  getAgentStarterPrompts,
+  getTimeOfDayGreeting,
+  type StarterPromptCategory,
+} from '@/lib/utils/starterPrompts'
 
 export interface EmptyStateProps {
+  agent?: Partial<Agent> | null
+  userName?: string | null
   onPromptClick?: (prompt: string) => void
   className?: string
 }
 
-const defaultPrompts: SuggestedPrompt[] = [
-  {
-    icon: <Sparkles size={18} />,
-    text: 'Help me brainstorm ideas',
-    prompt: 'Can you help me brainstorm some creative ideas for my project?',
-  },
-  {
-    icon: <Code size={18} />,
-    text: 'Write some code',
-    prompt: 'Can you help me write a function that...',
-  },
-  {
-    icon: <HelpCircle size={18} />,
-    text: 'Explain a concept',
-    prompt: 'Can you explain how... works?',
-  },
-]
+const CATEGORY_ICONS: Record<StarterPromptCategory, typeof Sparkles> = {
+  coding: Code,
+  marketing: Sparkles,
+  productivity: Briefcase,
+  research: Compass,
+  writing: PenLine,
+  support: HelpCircle,
+  general: MessageSquare,
+}
 
-export function EmptyState({ onPromptClick, className }: EmptyStateProps) {
+export function EmptyState({
+  agent,
+  userName,
+  onPromptClick,
+  className,
+}: EmptyStateProps) {
   const { shouldAnimate } = useReducedMotion()
-  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
+  const authUser = useAuthStore(state => state.user)
+  const resolvedUserName =
+    userName ?? authUser?.displayName ?? (typeof authUser?.name === 'string' ? authUser.name : null)
+
+  const greeting = getTimeOfDayGreeting(resolvedUserName)
+  const agentName = agent?.name ? getAgentDisplayName(agent as Pick<Agent, 'id' | 'name' | 'displayName'>) : 'Your Assistant'
+  const agentRole = agent?.description?.trim() || 'Ready to help with whatever you need today'
+  const prompts = getAgentStarterPrompts(agent)
 
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.95 }}
+      initial={shouldAnimate ? { opacity: 0, scale: 0.98 } : false}
       animate={{ opacity: 1, scale: 1 }}
       transition={shouldAnimate ? springPresets.default : { duration: 0 }}
       data-testid="empty-chat"
       className={cn(
         'flex flex-col items-center justify-center',
-        'text-center max-w-md mx-auto',
-        'py-12',
+        'text-center max-w-lg mx-auto w-full',
+        'py-8 md:py-12 px-2',
         className
       )}
     >
-      {/* Icon */}
+      {/* Agent Avatar + Warm Greeting */}
       <motion.div
-        initial={shouldAnimate ? { scale: 0, rotate: -180 } : false}
-        animate={shouldAnimate ? { scale: 1, rotate: 0 } : { scale: 1, rotate: 0 }}
-        transition={shouldAnimate ? { ...springPresets.snappy, delay: 0.2 } : { duration: 0 }}
-        className="mb-8"
+        initial={shouldAnimate ? { opacity: 0, y: 8 } : false}
+        animate={{ opacity: 1, y: 0 }}
+        transition={shouldAnimate ? springPresets.snappy : { duration: 0 }}
+        className="mb-4"
       >
-        <div className="flex items-center justify-center">
-          <MessageSquare size={40} className="text-primary" />
-        </div>
+        <Avatar
+          src={agent?.avatar}
+          name={agentName}
+          size="lg"
+          variant="agent"
+          className="mx-auto shadow-md"
+        />
       </motion.div>
 
-      {/* Heading with stagger animation */}
-      <motion.h2
-        initial={shouldAnimate ? { opacity: 0, y: 10 } : false}
-        animate={shouldAnimate ? { opacity: 1, y: 0 } : { opacity: 1, y: 0 }}
-        transition={shouldAnimate ? { delay: 0.1 } : { duration: 0 }}
-        className="text-xl font-semibold text-text-primary mb-2"
-      >
-        Start a conversation
-      </motion.h2>
+      <p className="text-sm font-medium text-primary mb-1">{greeting}</p>
 
-      {/* Description */}
-      <motion.p
-        initial={shouldAnimate ? { opacity: 0, y: 10 } : false}
-        animate={shouldAnimate ? { opacity: 1, y: 0 } : { opacity: 1, y: 0 }}
-        transition={shouldAnimate ? { delay: 0.2 } : { duration: 0 }}
-        className="text-sm text-text-secondary mb-8"
-      >
-        Choose a prompt below or type your own message to begin
-      </motion.p>
+      <h2 className="text-2xl font-semibold text-text-primary mb-2">{agentName}</h2>
 
-      {/* Suggested Prompts with enhanced animations */}
+      <p className="text-sm text-text-secondary mb-8 max-w-md leading-relaxed">{agentRole}</p>
+
+      {/* 3 Agent-Tailored Starter Prompts */}
       <div className="w-full space-y-3">
-        {defaultPrompts.map((prompt, index) => (
-          <motion.button
-            key={index}
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={
-              shouldAnimate
-                ? { ...springPresets.snappy, delay: 0.4 + index * 0.1 }
-                : { duration: 0 }
-            }
-            whileHover={shouldAnimate ? { scale: 1.02, x: 4 } : undefined}
-            whileTap={shouldAnimate ? { scale: 0.98 } : undefined}
-            onMouseEnter={() => setHoveredIndex(index)}
-            onMouseLeave={() => setHoveredIndex(null)}
-            onClick={() => onPromptClick?.(prompt.prompt)}
-            data-testid="suggested-prompt"
-            className={cn(
-              'w-full flex items-center gap-3 relative overflow-hidden',
-              'p-4 rounded-xl',
-              'bg-surface border border-border-subtle',
-              'text-left',
-              'hover:bg-surface-hover hover:border-border-medium',
-              'hover:shadow-md',
-              'transition-all duration-300',
-              'cursor-pointer group'
-            )}
-          >
-            {/* Shimmer effect on hover */}
-            <motion.div
-              initial={{ x: '-100%' }}
-              whileHover={{ x: '200%' }}
-              transition={{ duration: 0.6, ease: 'easeInOut' }}
-              className="absolute inset-0 bg-gradient-to-r from-transparent via-primary/5 to-transparent pointer-events-none"
-              style={{ transform: 'skewX(-20deg)' }}
-            />
-            
-            <motion.div
-              whileHover={shouldAnimate ? { rotate: [0, -10, 10, 0], scale: 1.1 } : undefined}
-              transition={{ duration: 0.5 }}
-              className="flex-shrink-0 w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center text-primary relative z-10"
+        {prompts.map((item, index) => {
+          const Icon = CATEGORY_ICONS[item.category] ?? Sparkles
+          return (
+            <motion.button
+              key={item.text}
+              type="button"
+              initial={shouldAnimate ? { opacity: 0, y: 8 } : false}
+              animate={{ opacity: 1, y: 0 }}
+              transition={
+                shouldAnimate
+                  ? { ...springPresets.snappy, delay: 0.08 + index * 0.05 }
+                  : { duration: 0 }
+              }
+              whileHover={shouldAnimate ? { scale: 1.01, x: 2 } : undefined}
+              whileTap={shouldAnimate ? { scale: 0.99 } : undefined}
+              onClick={() => onPromptClick?.(item.prompt)}
+              data-testid="suggested-prompt"
+              className={cn(
+                'w-full min-h-11 flex items-center gap-3',
+                'p-4 rounded-xl',
+                'bg-surface border border-border-subtle',
+                'text-left',
+                'hover:bg-surface-hover hover:border-border-medium hover:shadow-sm',
+                'transition-colors duration-200',
+                'cursor-pointer group'
+              )}
             >
-              {prompt.icon}
-            </motion.div>
-            <span className="text-sm font-medium text-text-primary relative z-10 group-hover:text-primary transition-colors">
-              {prompt.text}
-            </span>
-          </motion.button>
-        ))}
+              <span className="flex-shrink-0 w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
+                <Icon size={18} aria-hidden="true" />
+              </span>
+              <span className="text-sm font-medium text-text-primary group-hover:text-primary transition-colors">
+                {item.text}
+              </span>
+            </motion.button>
+          )
+        })}
       </div>
     </motion.div>
   )

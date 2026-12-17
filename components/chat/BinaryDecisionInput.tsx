@@ -1,14 +1,15 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { Check, X, Loader2 } from 'lucide-react'
-import ConfettiExplosion from 'react-confetti-explosion'
-import { poofOut } from '@/lib/constants/animations'
+import { useState } from 'react'
+import { motion } from 'framer-motion'
+import { Check, X, Loader2, Pencil } from 'lucide-react'
+import { useReducedMotion } from '@/lib/hooks/useReducedMotion'
+import { springPresets } from '@/lib/constants/animations'
 
 interface BinaryDecisionInputProps {
-  onConfirm: () => void
-  onReject: () => void
+  onConfirm: () => void | Promise<void>
+  onReject: () => void | Promise<void>
+  onEdit?: () => void
   disabled?: boolean
   isAnswered?: boolean
   wasConfirmed?: boolean
@@ -17,23 +18,14 @@ interface BinaryDecisionInputProps {
 export function BinaryDecisionInput({
   onConfirm,
   onReject,
+  onEdit,
   disabled = false,
   isAnswered = false,
   wasConfirmed,
 }: BinaryDecisionInputProps) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [clickedButton, setClickedButton] = useState<'confirm' | 'reject' | null>(null)
-  // Confetti fires once when the component first enters answered state
-  const [showConfetti, setShowConfetti] = useState(false)
-
-  useEffect(() => {
-    if (isAnswered) {
-      setShowConfetti(true)
-      // Auto-clear after animation completes so it doesn't re-fire on re-renders
-      const t = setTimeout(() => setShowConfetti(false), 2500)
-      return () => clearTimeout(t)
-    }
-  }, [isAnswered])
+  const { shouldAnimate } = useReducedMotion()
 
   const handleConfirm = async () => {
     setIsSubmitting(true)
@@ -57,144 +49,83 @@ export function BinaryDecisionInput({
     }
   }
 
-  // Answered state — show only the chosen option, other poof-fades out
   if (isAnswered) {
     return (
-      <div className="flex gap-3 relative">
-        {/* Confetti burst centered on the winning button */}
-        {showConfetti && wasConfirmed && (
-          <div className="absolute left-1/4 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-50">
-            <ConfettiExplosion
-              force={0.4}
-              duration={2200}
-              particleCount={30}
-              width={400}
-              colors={['#3B82F6', '#60A5FA', '#93C5FD', '#DBEAFE']}
-            />
-          </div>
+      <div className="flex gap-2">
+        {wasConfirmed ? (
+          <motion.div
+            initial={shouldAnimate ? { opacity: 0, scale: 0.96 } : false}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={shouldAnimate ? springPresets.snappy : { duration: 0 }}
+            className="flex-1 min-h-11 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-success/10 text-success text-sm font-medium"
+          >
+            <Check className="w-4 h-4" strokeWidth={2.5} aria-hidden="true" />
+            <span>Yes — Approved</span>
+          </motion.div>
+        ) : (
+          <motion.div
+            initial={shouldAnimate ? { opacity: 0, scale: 0.96 } : false}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={shouldAnimate ? springPresets.snappy : { duration: 0 }}
+            className="flex-1 min-h-11 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-surface-hover text-text-secondary text-sm font-medium"
+          >
+            <X className="w-4 h-4" strokeWidth={2.5} aria-hidden="true" />
+            <span>No — Declined</span>
+          </motion.div>
         )}
-        {showConfetti && !wasConfirmed && (
-          <div className="absolute right-1/4 top-1/2 translate-x-1/2 -translate-y-1/2 pointer-events-none z-50">
-            <ConfettiExplosion
-              force={0.4}
-              duration={2200}
-              particleCount={30}
-              width={400}
-              colors={['#A855F7', '#C084FC', '#D8B4FE', '#F3E8FF']}
-            />
-          </div>
-        )}
-
-        {/* Approved button */}
-        <AnimatePresence>
-          {wasConfirmed ? (
-            <motion.div
-              key="approved"
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.3, ease: [0.34, 1.56, 0.64, 1] }}
-              className="flex-1 flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-blue-50 text-blue-600 text-sm font-medium"
-            >
-              <Check className="w-4 h-4" strokeWidth={2.5} />
-              <span>Approved</span>
-            </motion.div>
-          ) : (
-            <motion.div
-              key="approve-fading"
-              variants={poofOut}
-              initial="initial"
-              animate="animate"
-              transition={{ duration: 0.5, ease: [0.34, 1.56, 0.64, 1] }}
-              className="flex-1 flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-blue-500 text-white text-sm font-medium pointer-events-none"
-            >
-              <Check className="w-4 h-4" strokeWidth={2.5} />
-              <span>Approve</span>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Declined button */}
-        <AnimatePresence>
-          {!wasConfirmed ? (
-            <motion.div
-              key="declined"
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.3, ease: [0.34, 1.56, 0.64, 1] }}
-              className="flex-1 flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-purple-50 text-purple-600 text-sm font-medium"
-            >
-              <X className="w-4 h-4" strokeWidth={2.5} />
-              <span>Declined</span>
-            </motion.div>
-          ) : (
-            <motion.div
-              key="decline-fading"
-              variants={poofOut}
-              initial="initial"
-              animate="animate"
-              transition={{ duration: 0.5, ease: [0.34, 1.56, 0.64, 1] }}
-              className="flex-1 flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-purple-500 text-white text-sm font-medium pointer-events-none"
-            >
-              <X className="w-4 h-4" strokeWidth={2.5} />
-              <span>Decline</span>
-            </motion.div>
-          )}
-        </AnimatePresence>
       </div>
     )
   }
 
-  // Pending state — both buttons active
+  const tapScale = shouldAnimate ? { scale: 0.98 } : undefined
+  const hoverScale = shouldAnimate ? { scale: 1.01 } : undefined
+
   return (
-    <div className="flex gap-3">
+    <div className="flex flex-wrap gap-2">
       <motion.button
         type="button"
         onClick={handleConfirm}
         disabled={disabled || isSubmitting}
-        whileHover={{ scale: 1.02 }}
-        whileTap={{ scale: 0.98 }}
-        className="
-          flex-1 flex items-center justify-center gap-2
-          px-5 py-3 rounded-lg
-          bg-blue-500 hover:bg-blue-600
-          text-white text-sm font-medium
-          cursor-pointer
-          disabled:opacity-50 disabled:cursor-not-allowed
-          transition-colors duration-200
-          shadow-sm
-        "
+        whileHover={hoverScale}
+        whileTap={tapScale}
+        className="flex-1 min-w-20 min-h-11 flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-white text-sm font-semibold shadow-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
       >
         {isSubmitting && clickedButton === 'confirm' ? (
-          <Loader2 className="w-4 h-4 animate-spin" />
+          <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
         ) : (
-          <Check className="w-4 h-4" strokeWidth={2.5} />
+          <Check className="w-4 h-4" strokeWidth={2.5} aria-hidden="true" />
         )}
-        <span>Approve</span>
+        <span>Yes</span>
       </motion.button>
+
+      {onEdit && (
+        <motion.button
+          type="button"
+          onClick={onEdit}
+          disabled={disabled || isSubmitting}
+          whileHover={hoverScale}
+          whileTap={tapScale}
+          className="flex-1 min-w-20 min-h-11 flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-surface hover:bg-surface-hover border border-border-medium text-text-primary text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+        >
+          <Pencil className="w-4 h-4" aria-hidden="true" />
+          <span>Edit</span>
+        </motion.button>
+      )}
 
       <motion.button
         type="button"
         onClick={handleReject}
         disabled={disabled || isSubmitting}
-        whileHover={{ scale: 1.02 }}
-        whileTap={{ scale: 0.98 }}
-        className="
-          flex-1 flex items-center justify-center gap-2
-          px-5 py-3 rounded-lg
-          bg-purple-500 hover:bg-purple-600
-          text-white text-sm font-medium
-          cursor-pointer
-          disabled:opacity-50 disabled:cursor-not-allowed
-          transition-colors duration-200
-          shadow-sm
-        "
+        whileHover={hoverScale}
+        whileTap={tapScale}
+        className="flex-1 min-w-20 min-h-11 flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-surface hover:bg-error/10 border border-border-medium hover:border-error/40 text-text-secondary hover:text-error text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
       >
         {isSubmitting && clickedButton === 'reject' ? (
-          <Loader2 className="w-4 h-4 animate-spin" />
+          <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
         ) : (
-          <X className="w-4 h-4" strokeWidth={2.5} />
+          <X className="w-4 h-4" strokeWidth={2.5} aria-hidden="true" />
         )}
-        <span>Decline</span>
+        <span>No</span>
       </motion.button>
     </div>
   )

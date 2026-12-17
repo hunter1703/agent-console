@@ -7,14 +7,22 @@
 
 import { useMemo } from 'react'
 import type { TokenUsagePayload } from '@/lib/sse/events'
+import { useAuthStore } from '@/lib/store/auth'
+import { isAdminUser } from '@/lib/utils/roles'
 
 export interface TokenUsageBadgeProps {
   usage: Record<string, TokenUsagePayload> | undefined
+  /** Optional explicit override; defaults to current user's admin role check. */
+  isAdmin?: boolean
 }
 
 const formatter = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 })
 
-export function TokenUsageBadge({ usage }: TokenUsageBadgeProps) {
+export function TokenUsageBadge({ usage, isAdmin: isAdminProp }: TokenUsageBadgeProps) {
+  const roleIds = useAuthStore(state => state.roleIds)
+  const user = useAuthStore(state => state.user)
+  const isAdmin = isAdminProp ?? isAdminUser(roleIds, user)
+
   const totals = useMemo(() => {
     const sum = { input: 0, output: 0, thinking: 0, cached: 0, total: 0 }
     for (const entry of Object.values(usage ?? {})) {
@@ -27,7 +35,7 @@ export function TokenUsageBadge({ usage }: TokenUsageBadgeProps) {
     return sum
   }, [usage])
 
-  if (totals.total === 0) return null
+  if (!isAdmin || totals.total === 0) return null
 
   const categories = [
     { label: 'In', value: totals.input },

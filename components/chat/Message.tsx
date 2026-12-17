@@ -28,6 +28,7 @@ import { Avatar } from '@/components/common/Avatar'
 import { useReducedMotion } from '@/lib/hooks/useReducedMotion'
 import { MarkdownRenderer } from '@/components/markdown/MarkdownRenderer'
 import { AttachmentPreview } from './AttachmentPreview'
+import { AnswerActions } from './AnswerActions'
 import type { MessageAttachment } from '@/lib/api/types'
 
 export interface MessageProps {
@@ -44,6 +45,8 @@ export interface MessageProps {
   onUnsend?: () => void
   /** Roll the session back to before the run that carried this message. */
   onRollback?: () => void
+  onFollowUp?: (prompt: string) => void
+  actionsDisabled?: boolean
   onCopy?: () => void
   onRegenerate?: () => void
   onDelete?: () => void
@@ -137,6 +140,8 @@ function arePropsEqual(prevProps: MessageProps, nextProps: MessageProps): boolea
     prevProps.isClusteredWithPrevious === nextProps.isClusteredWithPrevious &&
     prevProps.queued === nextProps.queued &&
     Boolean(prevProps.onRollback) === Boolean(nextProps.onRollback) &&
+    Boolean(prevProps.onFollowUp) === Boolean(nextProps.onFollowUp) &&
+    prevProps.actionsDisabled === nextProps.actionsDisabled &&
     prevProps.className === nextProps.className &&
     // Comparing just .length let a same-length attachments array with different contents
     // (e.g. a corrected/edited source) bail out of re-rendering and keep showing stale
@@ -157,6 +162,8 @@ const MessageComponent = function Message({
   queued = false,
   onUnsend,
   onRollback,
+  onFollowUp,
+  actionsDisabled = false,
   onCopy,
   onRegenerate,
   onDelete,
@@ -336,9 +343,15 @@ const MessageComponent = function Message({
                 ))}
               </div>
             )}
-            <div className={cn("absolute right-0 top-0 -translate-y-1/2 mt-1 transition-opacity duration-200", isHovered ? "opacity-100" : "opacity-0 pointer-events-none")}>
-              <CopyButton isCopied={isCopied} onClick={handleCopy} />
-            </div>
+            {displayContent && (
+              <AnswerActions
+                messageId={id}
+                content={displayContent}
+                onCopy={onCopy}
+                onFollowUp={onFollowUp}
+                followUpDisabled={actionsDisabled}
+              />
+            )}
           </div>
         )}
       </div>

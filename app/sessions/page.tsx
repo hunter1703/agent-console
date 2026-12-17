@@ -19,6 +19,8 @@ import { Skeleton } from '@/components/common/Skeleton'
 import { SearchInput } from '@/components/sidebar/SearchInput'
 import { ScrollReveal, ScrollStagger } from '@/components/common/ScrollReveal'
 import { PageTransition } from '@/components/common/PageTransition'
+import { FriendlyStateCard } from '@/components/common/FriendlyStateCard'
+import { formatFriendlyError } from '@/lib/utils/friendlyErrors'
 import { Table, TableHead, TableBody, TableRow, TableHeaderCell, TableCell } from '@/components/markdown/Table'
 import { Avatar } from '@/components/common/Avatar'
 
@@ -28,6 +30,7 @@ import { queryKeys } from '@/lib/query/client'
 import { useUIStore, useToasts, useDialogs } from '@/lib/store/ui'
 import { springPresets } from '@/lib/constants/animations'
 import { formatRelativeTime } from '@/lib/utils/formatDate'
+import { getSessionCountLabel } from '@/lib/utils/sessions'
 import { cn } from '@/lib/utils'
 
 type SortOption = 'newest' | 'oldest' | 'name' | 'agent'
@@ -114,7 +117,7 @@ export default function SessionsPage() {
   })
 
   const sessions = sessionsData?.items || []
-  const totalSessions = sessionsData?.totalElements || 0
+  const totalSessions = Math.max(sessions.length, sessionsData?.totalElements ?? 0)
   const totalPages = Math.ceil(totalSessions / ITEMS_PER_PAGE)
   
   // Extract unique agent IDs from sessions
@@ -170,6 +173,15 @@ export default function SessionsPage() {
   const filteredSessions = sessions.filter(session =>
     session.name.toLowerCase().includes(searchQuery.toLowerCase())
   )
+
+  const countLabel = getSessionCountLabel({
+    isLoading,
+    hasError: Boolean(loadError),
+    sessionsCount: sessions.length,
+    filteredCount: filteredSessions.length,
+    totalElements: sessionsData?.totalElements,
+    searchQuery,
+  })
 
   // Generate a consistent color for the agent based on agent name
   const getAgentColor = (agentId?: string) => {
@@ -295,13 +307,7 @@ export default function SessionsPage() {
           <ScrollReveal>
             <div className="flex-shrink-0 flex items-center justify-between mb-6">
               <div className="text-sm text-text-tertiary">
-                {totalSessions === 0 ? (
-                  'No sessions'
-                ) : searchQuery ? (
-                  `${filteredSessions.length} of ${totalSessions} sessions matching "${searchQuery}"`
-                ) : (
-                  `${totalSessions} ${totalSessions === 1 ? 'session' : 'sessions'}`
-                )}
+                {countLabel}
               </div>
               
               {totalPages > 1 && (
@@ -360,28 +366,37 @@ export default function SessionsPage() {
                   </Table>
                 </div>
               ) : loadError ? (
-                <Card className="p-8 text-center h-full flex items-center justify-center">
-                  <div>
-                    <p className="text-error mb-4">Failed to load sessions</p>
-                    <Button onClick={() => refetch()} size="sm">
-                      Try Again
-                    </Button>
-                  </div>
-                </Card>
+                (() => {
+                  const friendly = formatFriendlyError(loadError, 'your chats')
+                  return (
+                    <FriendlyStateCard
+                      variant="error"
+                      testId="error-state"
+                      title={friendly.title}
+                      description={friendly.message}
+                      actionLabel={friendly.actionLabel}
+                      onAction={() =>
+                        friendly.actionHref ? router.push(friendly.actionHref) : refetch()
+                      }
+                      className="h-full"
+                    />
+                  )
+                })()
               ) : filteredSessions.length === 0 ? (
                 <Card className="p-12 text-center h-full flex items-center justify-center">
                   {searchQuery ? (
                     <div>
                       <Search size={64} className="mx-auto text-text-tertiary mb-6" />
                       <h2 className="text-xl font-semibold text-text-primary mb-2">
-                        No sessions match your search
+                        No chats match your search
                       </h2>
                       <p className="text-text-secondary mb-6">
-                        Try adjusting your search terms
+                        Try a different keyword or clear the search box.
                       </p>
                       <Button
                         variant="ghost"
                         onClick={() => setSearchQuery('')}
+                        className="min-h-11"
                       >
                         Clear Search
                       </Button>
@@ -393,8 +408,11 @@ export default function SessionsPage() {
                         No conversations yet
                       </h2>
                       <p className="text-text-secondary mb-6">
-                        Start chatting with an agent to see your conversations here
+                        Start chatting with an assistant to see your conversations here.
                       </p>
+                      <Button onClick={handleNewChat} className="min-h-11">
+                        Start a new chat
+                      </Button>
                     </div>
                   )}
                 </Card>
