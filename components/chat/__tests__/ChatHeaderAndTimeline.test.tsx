@@ -40,8 +40,8 @@ describe('ChatHeader and ChatTimeline helpers', () => {
 
   it('estimates stable virtualized sizes by timeline item type', () => {
     expect(getTimelineItemEstimatedSize('message')).toBe(110)
-    expect(getTimelineItemEstimatedSize('tool_call')).toBe(260)
-    expect(getTimelineItemEstimatedSize('plan')).toBe(220)
+    expect(getTimelineItemEstimatedSize('tool_call')).toBe(76)
+    expect(getTimelineItemEstimatedSize('plan')).toBe(76)
     expect(getTimelineItemEstimatedSize('interrupt')).toBe(260)
     expect(getTimelineItemEstimatedSize('correction')).toBe(150)
     expect(getTimelineItemEstimatedSize('reasoning')).toBe(150)

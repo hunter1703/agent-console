@@ -154,7 +154,8 @@ function ChatPageContent() {
                 value={chat.inputValue}
                 onChange={chat.setInputValue}
                 onSend={chat.handleSendMessage}
-                isStreaming={chat.isSending}
+                onStop={chat.handleStopGeneration}
+                isStreaming={chat.isSending || chat.isStreaming}
                 disabled={chat.isInputDisabled || chat.isSending}
                 placeholder="Type your message..."
               />

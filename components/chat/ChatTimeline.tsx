@@ -10,7 +10,9 @@ import { KnowledgeToolCard, isKnowledgeTool } from '@/components/chat/KnowledgeT
 import { Message } from '@/components/chat/Message'
 import { OpenFileToolCard } from '@/components/chat/OpenFileToolCard'
 import { PlanWidget } from '@/components/chat/PlanWidget'
+import { PlainProgressCard } from '@/components/chat/PlainProgressCard'
 import { ReasoningBlock } from '@/components/chat/ReasoningBlock'
+import { getFriendlyPlanProgress, getFriendlyToolProgress } from '@/lib/utils/friendlyProgress'
 import { SmoothText } from '@/components/chat/SmoothText'
 import { ToolExecutionCard } from '@/components/chat/ToolExecutionCard'
 import { TypingIndicator } from '@/components/chat/TypingIndicator'
@@ -64,9 +66,9 @@ export function getTimelineItemEstimatedSize(type: TimelineItem['type'] | undefi
     case 'message':
       return 110
     case 'tool_call':
-      return 260
+      return 76
     case 'plan':
-      return 220
+      return 76
     case 'interrupt':
       return 260
     case 'correction':
@@ -240,59 +242,49 @@ export function ChatTimeline({
         ? (new Date(toolCall.endTime).getTime() - new Date(toolCall.startTime).getTime()) / 1000
         : undefined
       const agentName = toolCall.agentId ? resolveAgentName(toolCall.agentId) : undefined
+      const summary = getFriendlyToolProgress(toolCall)
 
+      let detailCard: React.ReactNode
       if (toolCall.toolName === 'open_file') {
-        return (
-          <div key={item.id} className="mt-6">
-            <OpenFileToolCard
-              toolCallId={toolCall.toolCallId}
-              parameters={toolCall.arguments || {}}
-              result={toolCall.result}
-              status={toolCall.status}
-              timestamp={new Date(toolCall.startTime)}
-              duration={duration}
-              agentName={agentName}
-            />
-          </div>
+        detailCard = (
+          <OpenFileToolCard
+            toolCallId={toolCall.toolCallId}
+            parameters={toolCall.arguments || {}}
+            result={toolCall.result}
+            status={toolCall.status}
+            timestamp={new Date(toolCall.startTime)}
+            duration={duration}
+            agentName={agentName}
+          />
         )
-      }
-
-      if (isKnowledgeTool(toolCall.toolName, toolCall.arguments, toolCall.result)) {
-        return (
-          <div key={item.id} className="mt-6">
-            <KnowledgeToolCard
-              toolCallId={toolCall.toolCallId}
-              toolName={toolCall.toolName}
-              parameters={toolCall.arguments || {}}
-              result={toolCall.result}
-              status={toolCall.status}
-              timestamp={new Date(toolCall.startTime)}
-              duration={duration}
-              agentName={agentName}
-            />
-          </div>
+      } else if (isKnowledgeTool(toolCall.toolName, toolCall.arguments, toolCall.result)) {
+        detailCard = (
+          <KnowledgeToolCard
+            toolCallId={toolCall.toolCallId}
+            toolName={toolCall.toolName}
+            parameters={toolCall.arguments || {}}
+            result={toolCall.result}
+            status={toolCall.status}
+            timestamp={new Date(toolCall.startTime)}
+            duration={duration}
+            agentName={agentName}
+          />
         )
-      }
-
-      if (isWebSearchTool(toolCall.toolName, toolCall.arguments, toolCall.result)) {
-        return (
-          <div key={item.id} className="mt-6">
-            <WebSearchToolCard
-              toolCallId={toolCall.toolCallId}
-              toolName={toolCall.toolName}
-              parameters={toolCall.arguments || {}}
-              result={toolCall.result}
-              status={toolCall.status}
-              timestamp={new Date(toolCall.startTime)}
-              duration={duration}
-              agentName={agentName}
-            />
-          </div>
+      } else if (isWebSearchTool(toolCall.toolName, toolCall.arguments, toolCall.result)) {
+        detailCard = (
+          <WebSearchToolCard
+            toolCallId={toolCall.toolCallId}
+            toolName={toolCall.toolName}
+            parameters={toolCall.arguments || {}}
+            result={toolCall.result}
+            status={toolCall.status}
+            timestamp={new Date(toolCall.startTime)}
+            duration={duration}
+            agentName={agentName}
+          />
         )
-      }
-
-      return (
-        <div key={item.id} className="mt-6">
+      } else {
+        detailCard = (
           <ToolExecutionCard
             toolCallId={toolCall.toolCallId}
             toolName={toolCall.toolName}
@@ -303,6 +295,12 @@ export function ChatTimeline({
             duration={duration}
             agentName={agentName}
           />
+        )
+      }
+
+      return (
+        <div key={item.id} className="mt-4">
+          <PlainProgressCard summary={summary}>{detailCard}</PlainProgressCard>
         </div>
       )
     }
@@ -310,8 +308,10 @@ export function ChatTimeline({
     if (item.type === 'plan') {
       if (!activePlan) return null
       return (
-        <div key={item.id} className="mt-6">
-          <PlanWidget plan={activePlan} />
+        <div key={item.id} className="mt-4">
+          <PlainProgressCard summary={getFriendlyPlanProgress(activePlan)}>
+            <PlanWidget plan={activePlan} />
+          </PlainProgressCard>
         </div>
       )
     }

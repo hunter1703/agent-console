@@ -15,7 +15,7 @@
 
 import { useState, useRef, useEffect, KeyboardEvent } from 'react'
 import { motion } from 'framer-motion'
-import { Send, Paperclip, X } from 'lucide-react'
+import { Send, Paperclip, X, Square } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { springPresets } from '@/lib/constants/animations'
 import { useReducedMotion } from '@/lib/hooks/useReducedMotion'
@@ -24,6 +24,7 @@ export interface MessageInputProps {
   value?: string
   onChange?: (value: string) => void
   onSend?: (message: string, attachments?: Array<{ type: 'file'; fileDetails: import('@/lib/api/services').FileDetails }>) => void
+  onStop?: () => void
   placeholder?: string
   disabled?: boolean
   isStreaming?: boolean
@@ -34,6 +35,7 @@ export function MessageInput({
   value: controlledValue,
   onChange,
   onSend,
+  onStop,
   placeholder = 'Type a message...',
   disabled = false,
   isStreaming = false,
@@ -319,22 +321,40 @@ export function MessageInput({
           }}
         />
 
-        {/* Send Button with simple styling */}
-        <button
-          onClick={handleSend}
-          disabled={!canSend}
-          className={cn(
-            'flex-shrink-0 w-10 h-10 rounded-md',
-            'flex items-center justify-center',
-            'transition-colors duration-200',
-            canSend
-              ? 'bg-primary text-background hover:bg-primary/90'
-              : 'bg-transparent text-text-tertiary cursor-not-allowed opacity-40'
-          )}
-          aria-label="Send message"
-        >
-          <Send size={16} />
-        </button>
+        {/* Send or Stop Button */}
+        {isStreaming && onStop ? (
+          <button
+            type="button"
+            onClick={onStop}
+            className={cn(
+              'flex-shrink-0 min-h-11 px-3 rounded-lg',
+              'inline-flex items-center justify-center gap-1.5',
+              'bg-error/10 text-error border border-error/30 hover:bg-error/20',
+              'text-xs font-semibold transition-colors duration-200 cursor-pointer'
+            )}
+            aria-label="Stop generating"
+          >
+            <Square size={12} fill="currentColor" aria-hidden="true" />
+            <span>Stop</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={handleSend}
+            disabled={!canSend}
+            className={cn(
+              'flex-shrink-0 min-w-11 min-h-11 rounded-md',
+              'flex items-center justify-center',
+              'transition-colors duration-200',
+              canSend
+                ? 'bg-primary text-background hover:bg-primary/90 cursor-pointer'
+                : 'bg-transparent text-text-tertiary cursor-not-allowed opacity-40'
+            )}
+            aria-label="Send message"
+          >
+            <Send size={16} aria-hidden="true" />
+          </button>
+        )}
 
         {/* Drag overlay */}
         {isDragOver && (
@@ -358,7 +378,7 @@ export function MessageInput({
       {isStreaming && (
         <div className="absolute -bottom-5 right-0 text-xs text-text-tertiary flex items-center gap-1">
           <div className="w-1 h-1 bg-primary rounded-full animate-pulse" />
-          Sending...
+          Working… Tap Stop to cancel
         </div>
       )}
     </div>

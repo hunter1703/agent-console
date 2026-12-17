@@ -363,6 +363,9 @@ export function useChatController() {
             abortController.signal
           )
         } catch (apiError: unknown) {
+          if (abortController.signal.aborted) {
+            return
+          }
           const now = new Date().toISOString()
           const id = `error-${Date.now()}`
           const sid = targetSessionId!
@@ -407,6 +410,30 @@ export function useChatController() {
 
   const handlePromptClick = (prompt: string) => {
     setInputValue(prompt)
+  }
+
+  const handleStopGeneration = () => {
+    sendGenerationRef.current++
+    sendAbortControllerRef.current?.abort()
+    sendAbortControllerRef.current = null
+
+    const chatStore = useChatStore.getState()
+    if (chatStore.sseConnection) {
+      chatStore.sseConnection.close()
+      chatStore.setSSEConnection(null)
+    }
+
+    if (currentSessionId) {
+      chatStore.commitIncompleteStreamingMessages(currentSessionId)
+      chatStore.updateSession(currentSessionId, {
+        isStreaming: false,
+        connectionStatus: 'disconnected',
+      })
+    }
+
+    setIsSending(false)
+    sendingRef.current = false
+    chatStore.setInputDisabled(false)
   }
 
   const handleNewChat = async () => {
@@ -529,6 +556,7 @@ export function useChatController() {
     resolveAgentName,
     handleSendMessage,
     handlePromptClick,
+    handleStopGeneration,
     handleNewChat,
     handleUnsendMessage,
     handleRollbackMessage,
