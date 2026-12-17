@@ -23,6 +23,7 @@ import { Button } from '@/components/common/Button'
 import { useUIStore } from '@/lib/store/ui'
 import { springPresets } from '@/lib/constants/animations'
 import { cn } from '@/lib/utils/cn'
+import { isChatOrSessionRoute, matchesRoutePrefix } from '@/lib/utils/routes'
 
 const navigationItems = [
   {
@@ -61,13 +62,13 @@ export function Header() {
 
   const isActive = (href: string) => {
     if (href === '/dashboard') {
-      return pathname === '/' || pathname === '/dashboard'
+      return pathname === '/' || matchesRoutePrefix(pathname, '/dashboard')
     }
-    return pathname.startsWith(href)
+    return matchesRoutePrefix(pathname, href)
   }
 
   // Hide header on chat and session pages
-  const shouldHideHeader = pathname.startsWith('/chat') || pathname.startsWith('/session')
+  const shouldHideHeader = isChatOrSessionRoute(pathname)
   
   if (shouldHideHeader) {
     return null

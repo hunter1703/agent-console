@@ -12,13 +12,14 @@ import { motion } from 'framer-motion'
 import { Home } from 'lucide-react'
 import { springPresets } from '@/lib/constants/animations'
 import { cn } from '@/lib/utils/cn'
+import { isChatOrSessionRoute } from '@/lib/utils/routes'
 
 export function FloatingDashboardButton() {
   const pathname = usePathname()
   const router = useRouter()
 
   // Only show on chat and session pages
-  const shouldShow = pathname.startsWith('/chat') || pathname.startsWith('/session')
+  const shouldShow = isChatOrSessionRoute(pathname)
 
   if (!shouldShow) {
     return null
