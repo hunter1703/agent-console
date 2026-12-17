@@ -78,7 +78,7 @@ export default function ConnectionsPage() {
               <div className="mb-4 sm:mb-0">
                 <h1 className="text-3xl font-bold text-text-primary">Connections</h1>
                 <p className="text-text-tertiary mt-2">
-                  Manage how your agents reach external apps and MCP servers
+                  Connect apps like Gmail and Google Calendar so your assistants can use them
                 </p>
               </div>
               <Button
@@ -150,8 +150,8 @@ export default function ConnectionsPage() {
                       Add Your First Connection
                     </h2>
                     <p className="text-text-secondary mb-6">
-                      A connection holds what an agent needs to reach an external app, such as an
-                      MCP server
+                      Connect your favorite apps so your assistants can help with emails, calendars,
+                      and daily tasks
                     </p>
                     <Button
                       icon={<Plus size={16} />}

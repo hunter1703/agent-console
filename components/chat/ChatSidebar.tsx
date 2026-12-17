@@ -8,6 +8,9 @@ import type { Agent, PaginatedResult, Session } from '@/lib/api/services'
 import { useChatStore } from '@/lib/store/chat'
 
 export interface ChatSidebarProps {
+  isOpen: boolean
+  onOpen: () => void
+  onClose: () => void
   isCollapsed: boolean
   onToggleCollapse: () => void
   sidebarView: 'agents' | 'chats'
@@ -22,6 +25,9 @@ export interface ChatSidebarProps {
 }
 
 export function ChatSidebar({
+  isOpen,
+  onOpen,
+  onClose,
   isCollapsed,
   onToggleCollapse,
   sidebarView,
@@ -38,9 +44,10 @@ export function ChatSidebar({
 
   return (
     <Sidebar
-      isOpen={true}
+      isOpen={isOpen}
       isCollapsed={isCollapsed}
-      onClose={() => {}}
+      onOpen={onOpen}
+      onClose={onClose}
       onToggleCollapse={onToggleCollapse}
       header={
         <div className="space-y-4">
@@ -52,6 +59,7 @@ export function ChatSidebar({
             variant="primary"
             icon={<Plus size={16} />}
             onClick={() => {
+              onClose()
               if (sidebarView === 'chats') {
                 onNewChat()
               } else {
@@ -82,6 +90,7 @@ export function ChatSidebar({
           activeSessionId={activeSessionId}
           isLoading={isLoadingSessions}
           onSessionClick={(clickedSessionId) => {
+            onClose()
             router.replace(`/chat?session=${clickedSessionId}`, { scroll: false })
           }}
           onSessionDelete={async (deletedSessionId) => {
@@ -100,6 +109,7 @@ export function ChatSidebar({
           activeAgentId={activeAgentId}
           isLoading={isLoadingAgents}
           onAgentClick={(selectedAgentId: string) => {
+            onClose()
             useChatStore.getState().clearAllSessions()
             router.push(`/chat?agent=${selectedAgentId}`)
           }}

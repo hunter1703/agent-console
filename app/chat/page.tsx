@@ -67,6 +67,9 @@ function ChatPageContent() {
   return (
     <div className="h-screen bg-background flex overflow-hidden relative">
       <ChatSidebar
+        isOpen={chat.isMobileSidebarOpen}
+        onOpen={() => chat.setIsMobileSidebarOpen(true)}
+        onClose={() => chat.setIsMobileSidebarOpen(false)}
         isCollapsed={chat.isSidebarCollapsed}
         onToggleCollapse={() => chat.setIsSidebarCollapsed(!chat.isSidebarCollapsed)}
         sidebarView={chat.sidebarView}
@@ -88,6 +91,7 @@ function ChatPageContent() {
           displayAgent={chat.displayAgent}
           session={chat.session}
           modelCallUsage={chat.activeSession?.modelCallUsage}
+          hasSidebarExpandButton={!chat.isMobileSidebarOpen}
         />
 
         {chat.activeSession?.connectionStatus === 'error' &&
@@ -162,7 +166,7 @@ function ChatPageContent() {
                 onStop={chat.handleStopGeneration}
                 isStreaming={chat.isSending || chat.isStreaming}
                 disabled={chat.isInputDisabled || chat.isSending}
-                placeholder="Type your message..."
+                placeholder="Ask anything..."
               />
             }
           />

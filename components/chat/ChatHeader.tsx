@@ -11,16 +11,22 @@ export interface ChatHeaderProps {
   displayAgent?: Pick<Agent, 'id' | 'name' | 'description'> | null
   session?: Pick<Session, 'id' | 'name'> | null
   modelCallUsage?: Record<string, TokenUsagePayload>
+  hasSidebarExpandButton?: boolean
 }
 
-export function ChatHeader({ displayAgent, session, modelCallUsage }: ChatHeaderProps) {
+export function ChatHeader({
+  displayAgent,
+  session,
+  modelCallUsage,
+  hasSidebarExpandButton = true,
+}: ChatHeaderProps) {
   const router = useRouter()
 
   return (
     <header className="flex-shrink-0 border-b border-border-subtle bg-surface">
       <div className="max-w-4xl mx-auto px-4 md:px-6 py-4">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex-1 min-w-0">
+          <div className={`flex-1 min-w-0 ${hasSidebarExpandButton ? 'pl-11 md:pl-0' : ''}`}>
             <h1 className="text-xl font-semibold text-text-primary truncate">
               {displayAgent
                 ? `Chat with ${getAgentDisplayName(displayAgent)}`

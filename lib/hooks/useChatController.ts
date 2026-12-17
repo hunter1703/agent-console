@@ -122,6 +122,7 @@ export function useChatController() {
 
   // Sidebar state
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
   const [sidebarView, setSidebarView] = useState<'agents' | 'chats'>('chats')
 
   // Load sessions for sidebar
@@ -534,6 +535,8 @@ export function useChatController() {
     isLoadingAgents,
     isSidebarCollapsed,
     setIsSidebarCollapsed,
+    isMobileSidebarOpen,
+    setIsMobileSidebarOpen,
     sidebarView,
     setSidebarView,
     inputValue,
