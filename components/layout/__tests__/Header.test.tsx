@@ -1,16 +1,27 @@
 import '@testing-library/jest-dom/vitest'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import React from 'react'
 import { Header } from '../Header'
 import { FloatingDashboardButton } from '../FloatingDashboardButton'
+import { FloatingThemeToggle } from '../FloatingThemeToggle'
 
 const mockUsePathname = vi.fn<() => string>()
 const mockPush = vi.fn()
+const mockToggleTheme = vi.fn()
 
 vi.mock('next/navigation', () => ({
   usePathname: () => mockUsePathname(),
   useRouter: () => ({ push: mockPush }),
+}))
+
+vi.mock('@/lib/hooks/useTheme', () => ({
+  useTheme: () => ({
+    theme: 'light',
+    setTheme: vi.fn(),
+    toggleTheme: mockToggleTheme,
+  }),
 }))
 
 vi.mock('framer-motion', () => {
@@ -43,16 +54,18 @@ vi.mock('framer-motion', () => {
         get: (_target, prop: string) => createMotionComponent(prop),
       }
     ),
+    AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   }
 })
 
-describe('Header and FloatingDashboardButton route visibility', () => {
+describe('Header, mobile tab bar, and floating controls', () => {
   beforeEach(() => {
     mockUsePathname.mockReset()
     mockPush.mockReset()
+    mockToggleTheme.mockReset()
   })
 
-  it('renders Header with Sessions marked active and hides FloatingDashboardButton on /sessions', () => {
+  it('renders desktop header and phone bottom tab bar on /sessions', () => {
     mockUsePathname.mockReturnValue('/sessions')
 
     render(
@@ -62,28 +75,61 @@ describe('Header and FloatingDashboardButton route visibility', () => {
       </>
     )
 
-    expect(screen.getByRole('banner')).toBeInTheDocument()
-    const sessionsLink = screen.getByRole('link', { name: 'Sessions' })
-    expect(sessionsLink).toBeInTheDocument()
+    const banner = screen.getByRole('banner')
+    expect(banner).toHaveClass('hidden', 'md:block')
+    const sessionsLink = within(banner).getByRole('link', { name: 'Sessions' })
     expect(sessionsLink).toHaveAttribute('aria-current', 'page')
+
+    const mobileNav = screen.getByRole('navigation', { name: 'Mobile navigation' })
+    expect(mobileNav).toHaveClass('md:hidden')
+    expect(within(mobileNav).getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/dashboard')
+    expect(within(mobileNav).getByRole('link', { name: 'Chats' })).toHaveAttribute('href', '/sessions')
+    expect(within(mobileNav).getByRole('link', { name: 'Approvals' })).toHaveAttribute('href', '/approvals')
+    expect(within(mobileNav).getByRole('link', { name: 'Memory' })).toHaveAttribute('href', '/memory')
+    expect(within(mobileNav).getByRole('button', { name: 'More options' })).toBeInTheDocument()
+
     expect(screen.queryByRole('button', { name: 'Go to Dashboard' })).not.toBeInTheDocument()
   })
 
-  it('hides Header and renders FloatingDashboardButton on /session/[sessionId]', () => {
+  it('opens More sheet with secondary links and theme toggle on mobile', async () => {
+    const user = userEvent.setup()
+    mockUsePathname.mockReturnValue('/dashboard')
+
+    render(<Header />)
+
+    await user.click(screen.getByRole('button', { name: 'More options' }))
+
+    const dialog = screen.getByRole('dialog', { name: 'More navigation and settings' })
+    expect(dialog).toBeInTheDocument()
+    expect(within(dialog).getByRole('link', { name: /Agents/i })).toHaveAttribute('href', '/agents')
+    expect(within(dialog).getByRole('link', { name: /Connected Apps/i })).toHaveAttribute('href', '/connections')
+    expect(within(dialog).getByRole('link', { name: /AI Models/i })).toHaveAttribute('href', '/models')
+
+    const themeButton = within(dialog).getByRole('button', { name: 'Toggle theme' })
+    await user.click(themeButton)
+    expect(mockToggleTheme).toHaveBeenCalledTimes(1)
+  })
+
+  it('hides Header and marks floating buttons desktop-only on /session/[sessionId]', () => {
     mockUsePathname.mockReturnValue('/session/session-123')
 
-    render(
+    const { container } = render(
       <>
         <Header />
+        <FloatingThemeToggle />
         <FloatingDashboardButton />
       </>
     )
 
     expect(screen.queryByRole('banner')).not.toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Mobile navigation' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Go to Dashboard' })).toBeInTheDocument()
+
+    const hiddenDesktopOnlyWrappers = container.querySelectorAll('.hidden.md\\:block')
+    expect(hiddenDesktopOnlyWrappers.length).toBe(2)
   })
 
-  it('hides Header and renders FloatingDashboardButton on /chat and /chat/[agentId]', () => {
+  it('hides Header and renders desktop-only floating dashboard button on /chat/[agentId]', () => {
     mockUsePathname.mockReturnValue('/chat/agent-1')
 
     render(

@@ -7,6 +7,7 @@ import { AuthProvider } from '@/components/providers/AuthProvider'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { SkipLinks } from '@/components/common/SkipLinks'
 import { Header } from '@/components/layout/Header'
+import { MainContent } from '@/components/layout/MainContent'
 import { FloatingThemeToggle } from '@/components/layout/FloatingThemeToggle'
 import { FloatingDashboardButton } from '@/components/layout/FloatingDashboardButton'
 import { SpeedInsights } from '@vercel/speed-insights/next'
@@ -33,9 +34,9 @@ export default function RootLayout({
               <UIProvider>
                 <div className="min-h-screen bg-background flex flex-col">
                   <Header />
-                  <main id="main-content" className="flex-1">
+                  <MainContent>
                     {children}
-                  </main>
+                  </MainContent>
                   <FloatingThemeToggle />
                   <FloatingDashboardButton />
                 </div>

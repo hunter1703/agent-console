@@ -30,7 +30,7 @@ export function FloatingDashboardButton() {
       initial={{ opacity: 0, scale: 0.8, y: 20 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       transition={{ delay: 0.6, ...springPresets.default }}
-      className="fixed bottom-6 right-6 z-50"
+      className="hidden md:block fixed bottom-6 right-6 z-50"
     >
       <motion.button
         whileHover={{ scale: 1.05 }}
