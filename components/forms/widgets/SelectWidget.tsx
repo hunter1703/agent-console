@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { ChevronDown, Check } from 'lucide-react'
 import type { LayoutField } from '@/lib/types/schema'
 import { springPresets } from '@/lib/constants/animations'
+import { getSelectPlaceholder } from '@/lib/constants/apps'
 
 interface SelectWidgetProps {
   field: LayoutField
@@ -84,6 +85,7 @@ export function SelectWidget({ field, value, onChange, error, disabled }: Select
   }
 
   const selectedOption = options.find(opt => opt === value)
+  const placeholderText = getSelectPlaceholder(field.label)
 
   return (
     <div className="space-y-1">
@@ -95,7 +97,7 @@ export function SelectWidget({ field, value, onChange, error, disabled }: Select
           onClick={() => !disabled && setIsOpen(!isOpen)}
           disabled={disabled}
           className={`
-            w-full px-4 py-2 pr-10 bg-background border rounded-lg text-left
+            w-full min-h-11 px-4 py-2 pr-10 bg-background border rounded-lg text-left
             transition-all duration-200
             ${error 
               ? 'border-error focus:ring-2 focus:ring-error' 
@@ -107,7 +109,7 @@ export function SelectWidget({ field, value, onChange, error, disabled }: Select
           `}
         >
           <span className={selectedOption ? 'text-text-primary' : 'text-text-tertiary'}>
-            {selectedOption || `Select ${field.label}...`}
+            {selectedOption || placeholderText}
           </span>
         </button>
 
@@ -153,7 +155,7 @@ export function SelectWidget({ field, value, onChange, error, disabled }: Select
                 type="button"
                 onClick={() => handleSelect('')}
                 className={`
-                  w-full px-4 py-2.5 text-left transition-colors
+                  w-full min-h-11 px-4 py-2.5 text-left transition-colors
                   flex items-center justify-between gap-2
                   ${!value 
                     ? 'bg-primary-light text-primary' 
@@ -161,7 +163,7 @@ export function SelectWidget({ field, value, onChange, error, disabled }: Select
                   }
                 `}
               >
-                <span className="text-sm">Select {field.label}...</span>
+                <span className="text-sm">{placeholderText}</span>
                 {!value && <Check className="w-4 h-4" />}
               </button>
 

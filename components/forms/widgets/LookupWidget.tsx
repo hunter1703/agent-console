@@ -5,6 +5,14 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { ChevronDown, X, Loader2, Check, RefreshCw } from 'lucide-react'
 import { springPresets, slideDown } from '@/lib/constants/animations'
 import { apiClient } from '@/lib/api/client'
+import { AppLogo } from '@/components/common/AppLogo'
+import {
+  getFriendlyAppInfo,
+  getFriendlyAuthTypeLabel,
+  getLookupPlaceholder,
+  isConnectorAppAsset,
+  isConnectorAuthTypeAsset,
+} from '@/lib/constants/apps'
 import type { LayoutField } from '@/lib/types/schema'
 
 interface LookupWidgetProps {
@@ -41,7 +49,18 @@ export function LookupWidget({
 
   const assetType = field.lookup?.assetType || 'Agent'
   const isMultiple = field.lookup?.multiSelect || false
-  const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080'
+  const isAppLookup = isConnectorAppAsset(assetType)
+  const isAuthTypeLookup = isConnectorAuthTypeAsset(assetType)
+
+  const formatOptionLabel = (option: LookupOption) => {
+    if (isAppLookup) {
+      return getFriendlyAppInfo(option.id, option.name).name
+    }
+    if (isAuthTypeLookup) {
+      return getFriendlyAuthTypeLabel(option.id, option.name)
+    }
+    return option.name
+  }
 
   const getByPath = (obj: any, path: string): any => {
     if (!obj || !path) return null
@@ -263,7 +282,9 @@ export function LookupWidget({
           >
             <div className="flex flex-wrap gap-2 flex-1 items-center">
               {selectedOptions.length === 0 ? (
-                <span className="text-text-tertiary">Select {assetType.toLowerCase()}...</span>
+                <span className="text-text-tertiary">
+                  {getLookupPlaceholder(assetType, field.label)}
+                </span>
               ) : isMultiple ? (
                 selectedOptions.map(option => (
                   <motion.div
@@ -275,9 +296,11 @@ export function LookupWidget({
                     transition={springPresets.snappy}
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <span>{option.name}</span>
+                    {isAppLookup && <AppLogo appId={option.id} fallbackName={option.name} size="sm" />}
+                    <span>{formatOptionLabel(option)}</span>
                     <button
                       type="button"
+                      aria-label={`Remove ${formatOptionLabel(option)}`}
                       onClick={(e) => {
                         e.stopPropagation()
                         handleRemove(option.id)
@@ -290,7 +313,16 @@ export function LookupWidget({
                   </motion.div>
                 ))
               ) : (
-                <span>{selectedOptions[0].name}</span>
+                <span className="inline-flex items-center gap-2">
+                  {isAppLookup && (
+                    <AppLogo
+                      appId={selectedOptions[0].id}
+                      fallbackName={selectedOptions[0].name}
+                      size="sm"
+                    />
+                  )}
+                  <span>{formatOptionLabel(selectedOptions[0])}</span>
+                </span>
               )}
             </div>
             
@@ -379,9 +411,13 @@ export function LookupWidget({
                           </div>
                         )}
                         
+                        {isAppLookup && (
+                          <AppLogo appId={option.id} fallbackName={option.name} size="sm" />
+                        )}
+
                         <div className="flex-1 min-w-0">
                           <div className="font-medium text-text-primary">
-                            {option.name}
+                            {formatOptionLabel(option)}
                           </div>
                           {option.description && (
                             <div className="text-sm text-text-secondary truncate">

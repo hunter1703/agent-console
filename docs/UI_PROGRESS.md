@@ -23,7 +23,7 @@ Record of checks run on `feature/feel-good-ui` before making UI changes:
 - [x] **Task 2 — Remove overlapping floating buttons on phones:** Remove floating theme toggle and home button on phones; move theme toggle into `More`.
 - [x] **Task 3 — Hide demo pages from production:** `/chat-demo`, `/glass-demo`, `/markdown-demo`, `/planning-demo`, `/schema-demo`, `/accessibility-poc` return 404 unless `NODE_ENV === 'development'`.
 - [x] **Task 4 — Clean the repository:** Delete duplicate 6.4 MB images (`public/lake-bg.png`, `public/lake-foggy-bg.png`, root wallpaper png — keep one compressed version only if used), saved root HTML pages (`Claude ….html`, `Emergent ….html`, `Unseen Studio ….html`), `.tmp-hardening-dev.log`; move loose test scripts (`prove-*.sh`, `test-*.sh`, `test-proxy.js`, `reproduce-duplicate-keys.sh`, `update_page.js`) into `scripts/dev/`; add `.idea` to `.gitignore`.
-- [ ] **Task 5 — Fix wording & app branding:** `"Select connectorapp..."` -> `"Choose an app..."`, `"Select connectorauthtype..."` -> `"Choose how to sign in..."`; friendly app names & logos (`gcalendar` -> Google Calendar, `gmail` -> Gmail, `brave` -> Brave Search, etc.) via one mapping file.
+- [x] **Task 5 — Fix wording & app branding:** `"Select connectorapp..."` -> `"Choose an app..."`, `"Select connectorauthtype..."` -> `"Choose how to sign in..."`; friendly app names & logos (`gcalendar` -> Google Calendar, `gmail` -> Gmail, `brave` -> Brave Search, etc.) via one mapping file.
 - [ ] **Task 6 — Sessions page empty stats fix:** Never show `"No sessions"` while sessions are listed.
 - [ ] **Task 7 — Hide `TokenUsageBadge` from normal users:** Show only for admin roles.
 
