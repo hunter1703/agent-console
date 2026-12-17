@@ -16,6 +16,7 @@ import { ChatSidebar } from '@/components/chat/ChatSidebar'
 import { ChatMessageLoadingSkeleton, ChatTimeline } from '@/components/chat/ChatTimeline'
 import { ConnectionStatusBanner } from '@/components/chat/ConnectionStatusBanner'
 import { EmptyState } from '@/components/chat/EmptyState'
+import { MemorySavedNotice } from '@/components/chat/MemorySavedNotice'
 import { MessageInput } from '@/components/chat/MessageInput'
 import { PendingInterruptBanner } from '@/components/chat/PendingInterruptBanner'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
@@ -112,6 +113,10 @@ function ChatPageContent() {
             />
           </div>
         )}
+
+        <div className="flex-shrink-0">
+          <MemorySavedNotice sessionId={chat.currentSessionId} />
+        </div>
 
         <div className="flex-1 min-h-0">
           <ChatInterface
