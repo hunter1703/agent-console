@@ -145,7 +145,9 @@ function ChatPageContent() {
               ) : undefined
             }
             emptyState={
-              !chat.hasMessages ? <EmptyState onPromptClick={chat.handlePromptClick} /> : undefined
+              !chat.hasMessages ? (
+                <EmptyState agent={chat.displayAgent} onPromptClick={chat.handlePromptClick} />
+              ) : undefined
             }
             input={
               <MessageInput
