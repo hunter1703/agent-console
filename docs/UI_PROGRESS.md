@@ -38,7 +38,7 @@ Record of checks run on `feature/feel-good-ui` before making UI changes:
 
 - [x] **Task 12 — Approvals page:** Single page listing pending approvals across sessions (built on `InterruptRequestCard`), badge count in tab bar, friendly copy (`"Post this on Instagram?"` with `Yes` / `Edit` / `No`).
 - [x] **Task 13 — Microphone button in `MessageInput.tsx`:** Browser speech recognition with language choice (`English`, `Hindi`, `Gujarati`), listening state, and graceful unsupported message.
-- [ ] **Task 14 — Friendly errors and empty states everywhere:** Clear explanation + one next step on every error; one helpful action on every empty page.
+- [x] **Task 14 — Friendly errors and empty states everywhere:** Clear explanation + one next step on every error; one helpful action on every empty page.
 - [ ] **Task 15 — Install as an app:** Web app manifest and icons for `"Add to Home Screen"`.
 
 ## Trust and Home

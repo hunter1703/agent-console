@@ -19,6 +19,8 @@ import { Skeleton } from '@/components/common/Skeleton'
 import { SearchInput } from '@/components/sidebar/SearchInput'
 import { ScrollReveal, ScrollStagger } from '@/components/common/ScrollReveal'
 import { PageTransition } from '@/components/common/PageTransition'
+import { FriendlyStateCard } from '@/components/common/FriendlyStateCard'
+import { formatFriendlyError } from '@/lib/utils/friendlyErrors'
 import { Table, TableHead, TableBody, TableRow, TableHeaderCell, TableCell } from '@/components/markdown/Table'
 
 import { listAgents, deleteAgent, type Agent } from '@/lib/api/services'
@@ -183,14 +185,21 @@ export default function AgentsPage() {
                   </Card>
                 </div>
               ) : loadError ? (
-                <Card className="p-8 text-center h-full flex items-center justify-center">
-                  <div>
-                    <p className="text-error mb-4">Failed to load agents</p>
-                    <Button onClick={() => refetch()} size="sm">
-                      Try Again
-                    </Button>
-                  </div>
-                </Card>
+                (() => {
+                  const friendly = formatFriendlyError(loadError, 'your assistants')
+                  return (
+                    <FriendlyStateCard
+                      variant="error"
+                      title={friendly.title}
+                      description={friendly.message}
+                      actionLabel={friendly.actionLabel}
+                      onAction={() =>
+                        friendly.actionHref ? router.push(friendly.actionHref) : refetch()
+                      }
+                      className="h-full"
+                    />
+                  )
+                })()
               ) : filteredAgents.length === 0 ? (
                 <Card className="p-12 text-center h-full flex items-center justify-center">
                   {searchQuery ? (

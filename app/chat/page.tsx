@@ -18,11 +18,11 @@ import { ConnectionStatusBanner } from '@/components/chat/ConnectionStatusBanner
 import { EmptyState } from '@/components/chat/EmptyState'
 import { MessageInput } from '@/components/chat/MessageInput'
 import { PendingInterruptBanner } from '@/components/chat/PendingInterruptBanner'
-import { Button } from '@/components/common/Button'
-import { Card } from '@/components/common/Card'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
+import { FriendlyStateCard } from '@/components/common/FriendlyStateCard'
 import { PageTransition } from '@/components/common/PageTransition'
 import { isTerminalSessionStatus, useChatController } from '@/lib/hooks/useChatController'
+import { formatFriendlyError } from '@/lib/utils/friendlyErrors'
 import { useInterruptStore } from '@/lib/stores/interruptStore'
 
 export default function ChatPage() {
@@ -41,25 +41,23 @@ function ChatPageContent() {
   const chat = useChatController()
 
   if (chat.agentError || chat.sessionError) {
+    const friendly = formatFriendlyError(
+      chat.agentError || chat.sessionError,
+      chat.agentError ? 'that assistant' : 'that chat'
+    )
     return (
       <PageTransition pageKey="error">
         <div className="min-h-screen bg-background flex items-center justify-center p-4">
-          <Card className="p-8 text-center max-w-md">
-            <h2 className="text-xl font-semibold text-text-primary mb-4">
-              {chat.agentError ? 'Agent Not Found' : 'Session Not Found'}
-            </h2>
-            <p className="text-text-secondary mb-6">
-              {chat.agentError
-                ? 'The requested agent could not be found.'
-                : 'The requested session could not be found.'}
-            </p>
-            <div className="flex gap-3 justify-center">
-              <Button variant="ghost" onClick={() => router.push('/dashboard')}>
-                Go to Dashboard
-              </Button>
-              <Button onClick={() => router.push('/agents')}>Browse Agents</Button>
-            </div>
-          </Card>
+          <FriendlyStateCard
+            variant="error"
+            title={friendly.title}
+            description={friendly.message}
+            actionLabel="Choose an assistant"
+            onAction={() => router.push('/agents')}
+            secondaryActionLabel="Back to Home"
+            onSecondaryAction={() => router.push('/dashboard')}
+            className="max-w-md w-full"
+          />
         </div>
       </PageTransition>
     )

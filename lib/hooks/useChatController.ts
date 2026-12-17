@@ -31,6 +31,7 @@ import {
 } from '@/lib/store/chat'
 import { useToasts, useUIStore } from '@/lib/store/ui'
 import { useInterruptStore } from '@/lib/stores/interruptStore'
+import { formatFriendlyError } from '@/lib/utils/friendlyErrors'
 
 // Backend session status is passed through as an untyped string (see the status
 // handling in useSessionStream), so this checks the real wire values rather than
@@ -349,12 +350,13 @@ export function useChatController() {
                 const now = new Date().toISOString()
                 const id = `error-${Date.now()}`
                 const sid = targetSessionId!
+                const friendly = formatFriendlyError(err, 'this reply')
                 useChatStore.getState().addMessage(sid, {
                   id,
                   messageId: id,
                   sessionId: sid,
                   role: 'assistant',
-                  content: `❌ **Error**: ${err.message}`,
+                  content: friendly.message,
                   createdTime: now,
                   updatedTime: now,
                 })

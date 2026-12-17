@@ -16,6 +16,8 @@ import { Card } from '@/components/common/Card'
 import { Skeleton } from '@/components/common/Skeleton'
 import { SearchInput } from '@/components/sidebar/SearchInput'
 import { PageTransition } from '@/components/common/PageTransition'
+import { FriendlyStateCard } from '@/components/common/FriendlyStateCard'
+import { formatFriendlyError } from '@/lib/utils/friendlyErrors'
 import { AppLogo } from '@/components/common/AppLogo'
 
 import { listConnections, deleteConnection, type Connection } from '@/lib/api/connections'
@@ -114,14 +116,21 @@ export default function ConnectionsPage() {
                 ))}
               </div>
             ) : loadError ? (
-              <Card className="p-8 text-center h-full flex items-center justify-center">
-                <div>
-                  <p className="text-error mb-4">Failed to load connections</p>
-                  <Button onClick={() => refetch()} size="sm">
-                    Try Again
-                  </Button>
-                </div>
-              </Card>
+              (() => {
+                const friendly = formatFriendlyError(loadError, 'your connected apps')
+                return (
+                  <FriendlyStateCard
+                    variant="error"
+                    title={friendly.title}
+                    description={friendly.message}
+                    actionLabel={friendly.actionLabel}
+                    onAction={() =>
+                      friendly.actionHref ? router.push(friendly.actionHref) : refetch()
+                    }
+                    className="h-full"
+                  />
+                )
+              })()
             ) : filteredConnections.length === 0 ? (
               <Card className="p-12 text-center h-full flex items-center justify-center">
                 {searchQuery ? (
