@@ -15,10 +15,45 @@ export interface StarterPromptSpec {
   prompt: string
 }
 
-function getFirstName(displayName?: string | null): string | null {
-  if (!displayName) return null
-  const first = displayName.trim().split(/\s+/)[0]
-  return first || null
+function formatFirstNameToken(raw: string): string | null {
+  const cleaned = raw.trim()
+  if (!cleaned) return null
+  const withoutDomain = cleaned.includes('@') ? cleaned.split('@')[0] : cleaned
+  const first = withoutDomain.split(/[\s._+-]+/).find(Boolean)
+  if (!first) return null
+  // Capitalize all-lowercase usernames/email prefixes (e.g. "megh" -> "Megh")
+  if (first === first.toLowerCase()) {
+    return first.charAt(0).toUpperCase() + first.slice(1)
+  }
+  return first
+}
+
+/**
+ * Resolves the signed-in user's preferred name string across common user profile fields.
+ */
+export function resolveUserName(user?: Record<string, unknown> | null): string | null {
+  if (!user) return null
+  const candidates = [
+    user.firstName,
+    user.givenName,
+    user.first_name,
+    user.given_name,
+    user.displayName,
+    user.fullName,
+    user.full_name,
+    user.name,
+    user.username,
+    user.userName,
+    user.preferred_username,
+    user.email,
+  ]
+
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && candidate.trim().length > 0) {
+      return candidate.trim()
+    }
+  }
+  return null
 }
 
 /**
@@ -36,7 +71,7 @@ export function getTimeOfDayGreeting(
         ? 'Good afternoon'
         : 'Good evening'
 
-  const firstName = getFirstName(displayName)
+  const firstName = displayName ? formatFirstNameToken(displayName) : null
   return firstName ? `${salutation}, ${firstName}` : salutation
 }
 

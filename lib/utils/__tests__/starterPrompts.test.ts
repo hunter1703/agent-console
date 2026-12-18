@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { getAgentStarterPrompts, getTimeOfDayGreeting } from '../starterPrompts'
+import { getAgentStarterPrompts, getTimeOfDayGreeting, resolveUserName } from '../starterPrompts'
 import type { Agent } from '@/lib/api/types'
 
 const baseAgent: Agent = {
@@ -20,6 +20,16 @@ describe('getTimeOfDayGreeting', () => {
     )
     expect(getTimeOfDayGreeting('Megh Thakkar', new Date(2026, 0, 1, 20, 0))).toBe(
       'Good evening, Megh'
+    )
+  })
+
+  it('extracts and capitalizes first name from lowercase usernames and emails', () => {
+    expect(getTimeOfDayGreeting('megh.thakkar@example.com', new Date(2026, 0, 1, 20, 0))).toBe(
+      'Good evening, Megh'
+    )
+    expect(resolveUserName({ id: '1', displayName: '   ', username: 'megh' })).toBe('megh')
+    expect(resolveUserName({ id: '1', displayName: '', email: 'megh@example.com' })).toBe(
+      'megh@example.com'
     )
   })
 

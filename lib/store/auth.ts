@@ -35,10 +35,19 @@ export const useAuthStore = create<AuthState>()(
         let roleIds: string[] = []
         try {
           const me = await authApi.me()
-          user = me?.user ?? null
+          user = me?.user
+            ? {
+                ...me.user,
+                username:
+                  typeof me.user.username === 'string' && me.user.username.trim()
+                    ? me.user.username
+                    : username,
+              }
+            : { id: username, username }
           roleIds = Array.isArray(me?.roleIds) ? me.roleIds : []
         } catch {
           // Keep login resilient if /me fails immediately after sign-in
+          user = { id: username, username }
         }
         set({ isAuthenticated: true, user, roleIds })
       },

@@ -114,6 +114,27 @@ describe('DashboardPage (Home)', () => {
     })
   })
 
+  it('greets signed-in user by first name even when displayName is empty and only email/username is set', () => {
+    useAuthStore.setState({
+      isAuthenticated: true,
+      isChecking: false,
+      user: { id: 'u2', displayName: '', email: 'megh.thakkar@example.com' },
+      roleIds: ['user'],
+    })
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <DashboardPage />
+      </QueryClientProvider>
+    )
+
+    expect(screen.getByText(/Good (morning|afternoon|evening), Megh/)).toBeInTheDocument()
+  })
+
   it('hides Things learned on Home while memory is a sample preview', async () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },

@@ -27,6 +27,7 @@ import { cn } from '@/lib/utils'
 import {
   getAgentStarterPrompts,
   getTimeOfDayGreeting,
+  resolveUserName,
   type StarterPromptCategory,
 } from '@/lib/utils/starterPrompts'
 
@@ -56,7 +57,8 @@ export function EmptyState({
   const { shouldAnimate } = useReducedMotion()
   const authUser = useAuthStore(state => state.user)
   const resolvedUserName =
-    userName ?? authUser?.displayName ?? (typeof authUser?.name === 'string' ? authUser.name : null)
+    (typeof userName === 'string' && userName.trim() ? userName : null) ??
+    resolveUserName(authUser)
 
   const greeting = getTimeOfDayGreeting(resolvedUserName)
   const agentName = agent?.name ? getAgentDisplayName(agent as Pick<Agent, 'id' | 'name' | 'displayName'>) : 'Your Assistant'

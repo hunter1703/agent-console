@@ -43,7 +43,7 @@ import { cn } from '@/lib/utils/cn'
 import { formatFriendlyError } from '@/lib/utils/friendlyErrors'
 import { computeTodaySummary, groupAgentsByJob, isInternalOrTestAgent } from '@/lib/utils/homeDashboard'
 import { isAdminUser } from '@/lib/utils/roles'
-import { getTimeOfDayGreeting } from '@/lib/utils/starterPrompts'
+import { getTimeOfDayGreeting, resolveUserName } from '@/lib/utils/starterPrompts'
 
 export default function DashboardPage() {
   const router = useRouter()
@@ -110,7 +110,7 @@ export default function DashboardPage() {
     }
   }, [summary.tasksDone])
 
-  const userName = user?.displayName ?? (typeof user?.name === 'string' ? user.name : null)
+  const userName = resolveUserName(user)
   const greeting = getTimeOfDayGreeting(userName)
   const topAgentId = orderedAgents[0]?.id
 
