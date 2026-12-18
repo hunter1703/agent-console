@@ -3,6 +3,11 @@ import { apiClient } from './client'
 export const ENABLE_MEMORY_API = process.env.NEXT_PUBLIC_ENABLE_MEMORY_API === 'true'
 export const ENABLE_MEMORY_PANEL = process.env.NEXT_PUBLIC_ENABLE_MEMORY_PANEL !== 'false'
 
+/** Returns true only when the live backend memory endpoint is enabled (never sample preview). */
+export function isLiveMemoryApiEnabled(): boolean {
+  return process.env.NEXT_PUBLIC_ENABLE_MEMORY_API === 'true'
+}
+
 export interface MemoryFact {
   id: string
   subject: string

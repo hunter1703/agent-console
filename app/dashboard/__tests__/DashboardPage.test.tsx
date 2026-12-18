@@ -49,11 +49,17 @@ vi.mock('@/lib/api/services', () => ({
   }),
 }))
 
-vi.mock('@/lib/api/memory', () => ({
-  ENABLE_MEMORY_PANEL: true,
-  listMemories: vi.fn().mockResolvedValue([
+const { mockIsLiveMemoryApiEnabled, mockListMemories } = vi.hoisted(() => ({
+  mockIsLiveMemoryApiEnabled: vi.fn(() => false),
+  mockListMemories: vi.fn().mockResolvedValue([
     { id: 'm1', subject: 'Your Business', fact: 'Sunrise Bakery', source: 'Chat', createdAt: new Date().toISOString() },
   ]),
+}))
+
+vi.mock('@/lib/api/memory', () => ({
+  ENABLE_MEMORY_PANEL: true,
+  isLiveMemoryApiEnabled: mockIsLiveMemoryApiEnabled,
+  listMemories: mockListMemories,
 }))
 
 vi.mock('framer-motion', () => {
@@ -97,6 +103,8 @@ vi.mock('framer-motion', () => {
 describe('DashboardPage (Home)', () => {
   beforeEach(() => {
     mockPush.mockReset()
+    mockIsLiveMemoryApiEnabled.mockReturnValue(false)
+    mockListMemories.mockClear()
     useInterruptStore.getState().clearInterrupts()
     useAuthStore.setState({
       isAuthenticated: true,
@@ -106,7 +114,7 @@ describe('DashboardPage (Home)', () => {
     })
   })
 
-  it('renders today summary cards, grouped friendly assistant cards, and hides test agents from normal users', async () => {
+  it('hides Things learned on Home while memory is a sample preview', async () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     })
@@ -121,11 +129,29 @@ describe('DashboardPage (Home)', () => {
     expect(screen.getByText('Chats handled today')).toBeInTheDocument()
     expect(screen.getByText('Tasks done')).toBeInTheDocument()
     expect(screen.getByText('Approvals waiting')).toBeInTheDocument()
-    expect(screen.getByText('Things learned')).toBeInTheDocument()
+    expect(screen.queryByText('Things learned')).not.toBeInTheDocument()
+    expect(mockListMemories).not.toHaveBeenCalled()
 
     expect(await screen.findByText('Social Writer')).toBeInTheDocument()
     expect(screen.getByText('Top pick')).toBeInTheDocument()
     expect(screen.getByText('Customer & Social')).toBeInTheDocument()
     expect(screen.queryByText('Internal Test Agent')).not.toBeInTheDocument()
+  })
+
+  it('shows Things learned on Home when the live memory API is enabled', async () => {
+    mockIsLiveMemoryApiEnabled.mockReturnValue(true)
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <DashboardPage />
+      </QueryClientProvider>
+    )
+
+    expect(screen.getByText('Things learned')).toBeInTheDocument()
+    expect(await screen.findByText('Social Writer')).toBeInTheDocument()
+    expect(mockListMemories).toHaveBeenCalledTimes(1)
   })
 })

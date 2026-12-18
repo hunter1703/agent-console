@@ -29,7 +29,7 @@ import { PageTransition } from '@/components/common/PageTransition'
 import { Skeleton } from '@/components/common/Skeleton'
 import { WinCelebration } from '@/components/common/WinCelebration'
 import { claimOneTimeCelebration } from '@/lib/utils/celebrations'
-import { ENABLE_MEMORY_PANEL, listMemories } from '@/lib/api/memory'
+import { ENABLE_MEMORY_PANEL, isLiveMemoryApiEnabled, listMemories } from '@/lib/api/memory'
 import { listAgents, listSessions } from '@/lib/api/services'
 import { springPresets } from '@/lib/constants/animations'
 import { getAgentDisplayName } from '@/lib/hooks/useAgentInfo'
@@ -77,10 +77,12 @@ export default function DashboardPage() {
     staleTime: 60 * 1000,
   })
 
+  const showLiveMemories = ENABLE_MEMORY_PANEL && isLiveMemoryApiEnabled()
+
   const { data: memories = [] } = useQuery({
     queryKey: ['memories', 'list'],
     queryFn: listMemories,
-    enabled: ENABLE_MEMORY_PANEL,
+    enabled: showLiveMemories,
     staleTime: 60 * 1000,
   })
 
@@ -97,9 +99,9 @@ export default function DashboardPage() {
       computeTodaySummary({
         sessions: sessionsData?.items || [],
         approvalsWaiting,
-        thingsLearned: memories.length,
+        thingsLearned: showLiveMemories ? memories.length : 0,
       }),
-    [sessionsData, approvalsWaiting, memories.length]
+    [sessionsData, approvalsWaiting, showLiveMemories, memories.length]
   )
 
   useEffect(() => {
@@ -142,13 +144,17 @@ export default function DashboardPage() {
           ? 'text-warning bg-warning/15'
           : 'text-text-secondary bg-surface-hover',
     },
-    {
-      label: 'Things learned',
-      value: summary.thingsLearned,
-      icon: Sparkles,
-      href: '/memory',
-      tone: 'text-info bg-info/10',
-    },
+    ...(showLiveMemories
+      ? [
+          {
+            label: 'Things learned',
+            value: summary.thingsLearned,
+            icon: Sparkles,
+            href: '/memory',
+            tone: 'text-info bg-info/10',
+          },
+        ]
+      : []),
   ]
 
   return (
@@ -167,7 +173,12 @@ export default function DashboardPage() {
 
           {/* Today's Summary Cards */}
           <section aria-label="Today summary">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+            <div
+              className={cn(
+                'grid gap-3 md:gap-4',
+                summaryCards.length === 4 ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-1 sm:grid-cols-3'
+              )}
+            >
               {summaryCards.map((card) => {
                 const Icon = card.icon
                 return (
