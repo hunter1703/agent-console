@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 /* ============================================================================
    PERFORMANCE OPTIMIZATIONS
@@ -69,8 +70,8 @@ body {
   --color-surface-elevated: #FEF3C7;
   
   --color-text-primary: #1C1917;
-  --color-text-secondary: #78716C;
-  --color-text-tertiary: #A8A29E;
+  --color-text-secondary: #57534E;
+  --color-text-tertiary: #736C66;
   --color-text-inverse: #FAFAFA;
   
   --color-primary: #F59E0B;
@@ -133,8 +134,8 @@ body {
   --color-surface-elevated: #1F1F23;
   
   --color-text-primary: #FAFAFA;
-  --color-text-secondary: #A1A1AA;
-  --color-text-tertiary: #71717A;
+  --color-text-secondary: #D4D4D8;
+  --color-text-tertiary: #9F9FA8;
   --color-text-inverse: #09090B;
   
   --color-primary: #FAFAFA;

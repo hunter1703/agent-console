@@ -295,7 +295,14 @@ export default function DashboardPage() {
                             transition={shouldAnimate ? springPresets.snappy : { duration: 0 }}
                             data-testid="agent-card"
                           >
-                            <Card className="p-5 h-full flex flex-col justify-between gap-4 hover:border-border-medium transition-colors">
+                            <Card
+                              className={cn(
+                                'p-5 h-full flex flex-col justify-between gap-4 border transition-colors',
+                                isTop
+                                  ? 'border-amber-400/70 dark:border-amber-300/60 bg-surface'
+                                  : 'border-border-subtle hover:border-border-medium'
+                              )}
+                            >
                               <div>
                                 <div className="flex items-start gap-3 mb-3">
                                   <Avatar
@@ -310,12 +317,12 @@ export default function DashboardPage() {
                                         {displayName}
                                       </h4>
                                       {isTop && (
-                                        <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-primary/15 text-primary">
+                                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-950 border border-amber-300 dark:bg-amber-400/20 dark:text-amber-100 dark:border-amber-300/40">
                                           Top pick
                                         </span>
                                       )}
                                       {isInternal && (
-                                        <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface-hover text-text-tertiary">
+                                        <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-stone-100 text-stone-700 border border-stone-200 dark:bg-zinc-800 dark:text-zinc-200 dark:border-zinc-700">
                                           Internal
                                         </span>
                                       )}

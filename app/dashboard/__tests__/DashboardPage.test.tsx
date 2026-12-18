@@ -179,7 +179,9 @@ describe('DashboardPage (Home)', () => {
 
     expect(await screen.findByText('Social Writer')).toBeInTheDocument()
     expect(screen.getByText('Story Agent')).toBeInTheDocument()
-    expect(screen.getByText('Top pick')).toBeInTheDocument()
+    const topPickBadge = screen.getByText('Top pick')
+    expect(topPickBadge).toBeInTheDocument()
+    expect(topPickBadge).toHaveClass('text-amber-950', 'dark:text-amber-100', 'dark:bg-amber-400/20')
     expect(screen.getByText('Customer & Social')).toBeInTheDocument()
     expect(screen.queryByText('Story Phase 1')).not.toBeInTheDocument()
     expect(screen.queryByText('Intent Classifier')).not.toBeInTheDocument()

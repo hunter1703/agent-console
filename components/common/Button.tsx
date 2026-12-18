@@ -88,7 +88,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
 
     // Variant styles
     const variantStyles = {
-      primary: 'bg-warning text-white font-semibold',
+      primary:
+        'bg-warning text-stone-950 font-semibold hover:bg-amber-400 dark:bg-amber-400 dark:text-zinc-950 dark:hover:bg-amber-300',
       secondary: 'bg-transparent border border-border-medium text-text-primary hover:bg-surface-hover hover:border-border-strong',
       ghost: 'bg-transparent text-text-secondary hover:bg-surface-hover hover:text-text-primary',
       danger: 'bg-error text-white font-semibold',
