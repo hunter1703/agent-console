@@ -54,6 +54,7 @@ export default function DashboardPage() {
   const isAdmin = isAdminUser(roleIds, user)
   const approvalsWaiting = useInterruptStore(state => state.pendingCount)
   const [celebrateFirstWin, setCelebrateFirstWin] = useState(false)
+  const [selectedGroupKey, setSelectedGroupKey] = useState<string>('all')
 
   useEffect(() => {
     document.title = 'Home - Agent Console'
@@ -109,6 +110,24 @@ export default function DashboardPage() {
       setCelebrateFirstWin(true)
     }
   }, [summary.tasksDone])
+
+  const activeGroupKey =
+    selectedGroupKey === 'all' || groups.some((g) => g.key === selectedGroupKey)
+      ? selectedGroupKey
+      : 'all'
+
+  const flattenedAgents = useMemo(() => {
+    const entries = groups.flatMap((group) =>
+      group.agents.map((agent) => ({
+        agent,
+        groupKey: group.key,
+        groupLabel: group.label,
+      }))
+    )
+    return activeGroupKey === 'all'
+      ? entries
+      : entries.filter((entry) => entry.groupKey === activeGroupKey)
+  }, [groups, activeGroupKey])
 
   const userName = resolveUserName(user)
   const greeting = getTimeOfDayGreeting(userName)
@@ -275,80 +294,115 @@ export default function DashboardPage() {
                 onAction={() => router.push('/agents/new')}
               />
             ) : (
-              <div className="space-y-8">
-                {groups.map((group) => (
-                  <div key={group.key} className="space-y-3">
-                    <h3 className="text-sm font-semibold uppercase tracking-wide text-text-tertiary">
-                      {group.label}
-                    </h3>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {group.agents.map((agent) => {
-                        const displayName = getAgentDisplayName(agent)
-                        const isTop = agent.id === topAgentId
-                        const isInternal = isInternalOrTestAgent(agent)
-
-                        return (
-                          <motion.div
-                            key={agent.id}
-                            whileHover={shouldAnimate ? { y: -2 } : undefined}
-                            transition={shouldAnimate ? springPresets.snappy : { duration: 0 }}
-                            data-testid="agent-card"
-                          >
-                            <Card
-                              className={cn(
-                                'p-5 h-full flex flex-col justify-between gap-4 border transition-colors',
-                                isTop
-                                  ? 'border-amber-400/70 dark:border-amber-300/60 bg-surface'
-                                  : 'border-border-subtle hover:border-border-medium'
-                              )}
-                            >
-                              <div>
-                                <div className="flex items-start gap-3 mb-3">
-                                  <Avatar
-                                    src={agent.avatar}
-                                    name={displayName}
-                                    size="md"
-                                    variant="agent"
-                                  />
-                                  <div className="min-w-0 flex-1">
-                                    <div className="flex items-center gap-2 flex-wrap">
-                                      <h4 className="text-base font-semibold text-text-primary truncate">
-                                        {displayName}
-                                      </h4>
-                                      {isTop && (
-                                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-950 border border-amber-300 dark:bg-amber-400/20 dark:text-amber-100 dark:border-amber-300/40">
-                                          Top pick
-                                        </span>
-                                      )}
-                                      {isInternal && (
-                                        <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-stone-100 text-stone-700 border border-stone-200 dark:bg-zinc-800 dark:text-zinc-200 dark:border-zinc-700">
-                                          Internal
-                                        </span>
-                                      )}
-                                    </div>
-                                    <p className="text-sm text-text-secondary mt-1 line-clamp-2 leading-relaxed">
-                                      {agent.description?.trim() || 'Ready to help with your daily tasks.'}
-                                    </p>
-                                  </div>
-                                </div>
-                              </div>
-
-                              <Button
-                                onClick={() => handleAgentClick(agent.id)}
-                                className="w-full min-h-11 justify-between"
-                                icon={<ArrowRight size={16} />}
-                                iconPosition="right"
-                              >
-                                Chat with {displayName}
-                              </Button>
-                            </Card>
-                          </motion.div>
-                        )
-                      })}
-                    </div>
+              <div className="space-y-4">
+                {groups.length > 1 && (
+                  <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter assistants by job">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedGroupKey('all')}
+                      className={cn(
+                        'min-h-11 px-3.5 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer border',
+                        activeGroupKey === 'all'
+                          ? 'bg-primary/15 text-text-primary border-primary/40 dark:bg-amber-400/20 dark:text-amber-100 dark:border-amber-300/40'
+                          : 'bg-surface text-text-secondary border-border-subtle hover:border-border-medium hover:text-text-primary'
+                      )}
+                      aria-pressed={activeGroupKey === 'all'}
+                    >
+                      All ({orderedAgents.length})
+                    </button>
+                    {groups.map((group) => {
+                      const selected = activeGroupKey === group.key
+                      return (
+                        <button
+                          key={group.key}
+                          type="button"
+                          onClick={() => setSelectedGroupKey(group.key)}
+                          className={cn(
+                            'min-h-11 px-3.5 py-2 rounded-full text-xs font-medium transition-colors cursor-pointer border',
+                            selected
+                              ? 'bg-primary/15 text-text-primary border-primary/40 dark:bg-amber-400/20 dark:text-amber-100 dark:border-amber-300/40'
+                              : 'bg-surface text-text-secondary border-border-subtle hover:border-border-medium hover:text-text-primary'
+                          )}
+                          aria-pressed={selected}
+                        >
+                          {group.label}
+                        </button>
+                      )
+                    })}
                   </div>
-                ))}
+                )}
+
+                <div
+                  data-testid="assistants-grid"
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
+                >
+                  {flattenedAgents.map(({ agent, groupLabel }) => {
+                    const displayName = getAgentDisplayName(agent)
+                    const isTop = agent.id === topAgentId
+                    const isInternal = isInternalOrTestAgent(agent)
+
+                    return (
+                      <motion.div
+                        key={agent.id}
+                        whileHover={shouldAnimate ? { y: -2 } : undefined}
+                        transition={shouldAnimate ? springPresets.snappy : { duration: 0 }}
+                        data-testid="agent-card"
+                      >
+                        <Card
+                          className={cn(
+                            'p-5 h-full flex flex-col justify-between gap-4 border transition-colors',
+                            isTop
+                              ? 'border-amber-400/70 dark:border-amber-300/60 bg-surface'
+                              : 'border-border-subtle hover:border-border-medium'
+                          )}
+                        >
+                          <div>
+                            <div className="flex items-start gap-3 mb-3">
+                              <Avatar
+                                src={agent.avatar}
+                                name={displayName}
+                                size="md"
+                                variant="agent"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <h4 className="text-base font-semibold text-text-primary truncate">
+                                    {displayName}
+                                  </h4>
+                                  {isTop && (
+                                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-950 border border-amber-300 dark:bg-amber-400/20 dark:text-amber-100 dark:border-amber-300/40">
+                                      Top pick
+                                    </span>
+                                  )}
+                                  {isInternal && (
+                                    <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-stone-100 text-stone-700 border border-stone-200 dark:bg-zinc-800 dark:text-zinc-200 dark:border-zinc-700">
+                                      Internal
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-[11px] font-medium text-text-tertiary mt-0.5">
+                                  {groupLabel}
+                                </p>
+                                <p className="text-sm text-text-secondary mt-1.5 line-clamp-2 leading-relaxed">
+                                  {agent.description?.trim() || 'Ready to help with your daily tasks.'}
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+
+                          <Button
+                            onClick={() => handleAgentClick(agent.id)}
+                            className="w-full min-h-11 justify-between"
+                            icon={<ArrowRight size={16} />}
+                            iconPosition="right"
+                          >
+                            Chat with {displayName}
+                          </Button>
+                        </Card>
+                      </motion.div>
+                    )
+                  })}
+                </div>
               </div>
             )}
           </section>

@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import React from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import DashboardPage from '../page'
@@ -179,13 +180,23 @@ describe('DashboardPage (Home)', () => {
 
     expect(await screen.findByText('Social Writer')).toBeInTheDocument()
     expect(screen.getByText('Story Agent')).toBeInTheDocument()
+    const grid = screen.getByTestId('assistants-grid')
+    expect(within(grid).getAllByTestId('agent-card')).toHaveLength(2)
+    expect(within(grid).getByText('Customer & Social')).toBeInTheDocument()
+    expect(within(grid).getByText('Writing & Creative')).toBeInTheDocument()
     const topPickBadge = screen.getByText('Top pick')
     expect(topPickBadge).toBeInTheDocument()
     expect(topPickBadge).toHaveClass('text-amber-950', 'dark:text-amber-100', 'dark:bg-amber-400/20')
-    expect(screen.getByText('Customer & Social')).toBeInTheDocument()
     expect(screen.queryByText('Story Phase 1')).not.toBeInTheDocument()
     expect(screen.queryByText('Intent Classifier')).not.toBeInTheDocument()
     expect(screen.queryByText('Internal Test Agent')).not.toBeInTheDocument()
+
+    // Group filter chips keep single-card groups browsable without forcing sparse desktop rows
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Writing & Creative' }))
+    expect(within(screen.getByTestId('assistants-grid')).getAllByTestId('agent-card')).toHaveLength(1)
+    expect(screen.queryByText('Social Writer')).not.toBeInTheDocument()
+    expect(screen.getByText('Story Agent')).toBeInTheDocument()
   })
 
   it('shows classifiers and Story Phase steps to admins only', async () => {
