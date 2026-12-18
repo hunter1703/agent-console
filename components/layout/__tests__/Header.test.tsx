@@ -79,6 +79,10 @@ describe('Header, mobile tab bar, and floating controls', () => {
 
     const banner = screen.getByRole('banner')
     expect(banner).toHaveClass('hidden', 'md:block')
+    expect(within(banner).getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/dashboard')
+    expect(within(banner).queryByRole('link', { name: 'Dashboard' })).not.toBeInTheDocument()
+    expect(within(banner).getByRole('link', { name: 'Approvals' })).toHaveAttribute('href', '/approvals')
+    expect(within(banner).getByRole('link', { name: 'Memory' })).toHaveAttribute('href', '/memory')
     const sessionsLink = within(banner).getByRole('link', { name: 'Sessions' })
     expect(sessionsLink).toHaveAttribute('aria-current', 'page')
 
@@ -145,7 +149,7 @@ describe('Header, mobile tab bar, and floating controls', () => {
     expect(screen.getByRole('button', { name: 'Go to Dashboard' })).toBeInTheDocument()
   })
 
-  it('shows pending approval badge count on mobile Approvals tab', () => {
+  it('shows pending approval badge count on mobile and desktop Approvals tabs', () => {
     mockUsePathname.mockReturnValue('/dashboard')
     useInterruptStore.getState().addInterrupt({
       id: 'int-badge-1',
@@ -158,7 +162,7 @@ describe('Header, mobile tab bar, and floating controls', () => {
 
     render(<Header />)
 
-    const badge = screen.getByTestId('approvals-badge')
-    expect(badge).toHaveTextContent('1')
+    expect(screen.getByTestId('approvals-badge')).toHaveTextContent('1')
+    expect(screen.getByTestId('desktop-approvals-badge')).toHaveTextContent('1')
   })
 })

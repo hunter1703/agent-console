@@ -34,9 +34,24 @@ import { isChatOrSessionRoute, matchesRoutePrefix } from '@/lib/utils/routes'
 
 const desktopNavigationItems = [
   {
-    name: 'Dashboard',
+    name: 'Home',
     href: '/dashboard',
     icon: Home,
+  },
+  {
+    name: 'Approvals',
+    href: '/approvals',
+    icon: CheckCircle2,
+  },
+  {
+    name: 'Memory',
+    href: '/memory',
+    icon: Sparkles,
+  },
+  {
+    name: 'Sessions',
+    href: '/sessions',
+    icon: History,
   },
   {
     name: 'Agents',
@@ -52,11 +67,6 @@ const desktopNavigationItems = [
     name: 'Connections',
     href: '/connections',
     icon: Plug,
-  },
-  {
-    name: 'Sessions',
-    href: '/sessions',
-    icon: History,
   },
 ] as const
 
@@ -159,7 +169,7 @@ export function Header() {
       <header className="hidden md:block sticky top-0 z-40 border-b border-border-subtle bg-surface/80 backdrop-blur-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-center h-16">
-            <nav className="flex items-center gap-1" aria-label="Main navigation">
+            <nav className="flex flex-wrap items-center justify-center gap-1" aria-label="Main navigation">
               {desktopNavigationItems.map((item) => {
                 const Icon = item.icon
                 const active = isActive(item.href)
@@ -175,7 +185,7 @@ export function Header() {
                       navigateTo(item.href)
                     }}
                     className={cn(
-                      'flex items-center gap-2 px-4 py-2 min-h-11 rounded-md text-sm font-medium transition-colors',
+                      'flex items-center gap-2 px-3 lg:px-4 py-2 min-h-11 rounded-md text-sm font-medium transition-colors whitespace-nowrap',
                       active
                         ? 'bg-primary/10 text-primary'
                         : 'text-text-secondary hover:text-text-primary hover:bg-surface-hover'
@@ -183,7 +193,16 @@ export function Header() {
                     aria-current={active ? 'page' : undefined}
                   >
                     <Icon size={16} aria-hidden="true" />
-                    {item.name}
+                    <span>{item.name}</span>
+                    {item.href === '/approvals' && pendingApprovalCount > 0 && (
+                      <span
+                        data-testid="desktop-approvals-badge"
+                        aria-label={`${pendingApprovalCount} pending approvals`}
+                        className="min-w-5 h-5 px-1.5 rounded-full bg-primary text-stone-950 dark:text-zinc-950 text-[11px] font-bold leading-5 text-center"
+                      >
+                        {pendingApprovalCount > 99 ? '99+' : pendingApprovalCount}
+                      </span>
+                    )}
                   </motion.a>
                 )
               })}
