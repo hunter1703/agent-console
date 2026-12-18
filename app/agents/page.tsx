@@ -25,10 +25,8 @@ import { Table, TableHead, TableBody, TableRow, TableHeaderCell, TableCell } fro
 
 import { listAgents, deleteAgent, type Agent } from '@/lib/api/services'
 import { queryKeys } from '@/lib/query/client'
-import { useAuthStore } from '@/lib/store/auth'
 import { useUIStore, useToasts, useDialogs } from '@/lib/store/ui'
-import { filterVisibleAgents } from '@/lib/utils/homeDashboard'
-import { isAdminUser } from '@/lib/utils/roles'
+import { isInternalOrTestAgent } from '@/lib/utils/homeDashboard'
 import { springPresets } from '@/lib/constants/animations'
 import { formatRelativeTime } from '@/lib/utils/formatDate'
 
@@ -90,11 +88,7 @@ export default function AgentsPage() {
     },
   })
 
-  const user = useAuthStore(state => state.user)
-  const roleIds = useAuthStore(state => state.roleIds)
-  const isAdmin = isAdminUser(roleIds, user)
-  const allAgents = agentsData?.items || []
-  const agents = filterVisibleAgents(allAgents, { includeInternal: isAdmin })
+  const agents = agentsData?.items || []
   
   // Filter agents by search query
   const filteredAgents = agents.filter(agent =>
@@ -310,8 +304,13 @@ function AgentTableRow({
       className="group hover:bg-surface-hover transition-colors cursor-pointer"
     >
       <TableCell>
-        <div className="font-medium text-text-primary">
-          {agent.name}
+        <div className="flex items-center gap-2 font-medium text-text-primary">
+          <span>{agent.name}</span>
+          {isInternalOrTestAgent(agent) && (
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-stone-100 text-stone-700 border border-stone-200 dark:bg-zinc-800 dark:text-zinc-200 dark:border-zinc-700">
+              Internal
+            </span>
+          )}
         </div>
       </TableCell>
       
