@@ -5,7 +5,10 @@ import { Plus } from 'lucide-react'
 import { Button } from '@/components/common/Button'
 import { AgentList, SessionList, Sidebar, SidebarToggle } from '@/components/sidebar'
 import type { Agent, PaginatedResult, Session } from '@/lib/api/services'
+import { useAuthStore } from '@/lib/store/auth'
 import { useChatStore } from '@/lib/store/chat'
+import { filterVisibleAgents } from '@/lib/utils/homeDashboard'
+import { isAdminUser } from '@/lib/utils/roles'
 
 export interface ChatSidebarProps {
   isOpen: boolean
@@ -41,6 +44,10 @@ export function ChatSidebar({
   onNewChat,
 }: ChatSidebarProps) {
   const router = useRouter()
+  const user = useAuthStore((state) => state.user)
+  const roleIds = useAuthStore((state) => state.roleIds)
+  const isAdmin = isAdminUser(roleIds, user)
+  const visibleAgents = filterVisibleAgents(agentsData?.items || [], { includeInternal: isAdmin })
 
   return (
     <Sidebar
@@ -100,7 +107,7 @@ export function ChatSidebar({
         />
       ) : (
         <AgentList
-          agents={(agentsData?.items || []).map((a) => ({
+          agents={visibleAgents.map((a) => ({
             id: a.id,
             name: a.name,
             description: a.description,

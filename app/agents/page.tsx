@@ -25,7 +25,10 @@ import { Table, TableHead, TableBody, TableRow, TableHeaderCell, TableCell } fro
 
 import { listAgents, deleteAgent, type Agent } from '@/lib/api/services'
 import { queryKeys } from '@/lib/query/client'
+import { useAuthStore } from '@/lib/store/auth'
 import { useUIStore, useToasts, useDialogs } from '@/lib/store/ui'
+import { filterVisibleAgents } from '@/lib/utils/homeDashboard'
+import { isAdminUser } from '@/lib/utils/roles'
 import { springPresets } from '@/lib/constants/animations'
 import { formatRelativeTime } from '@/lib/utils/formatDate'
 
@@ -87,7 +90,11 @@ export default function AgentsPage() {
     },
   })
 
-  const agents = agentsData?.items || []
+  const user = useAuthStore(state => state.user)
+  const roleIds = useAuthStore(state => state.roleIds)
+  const isAdmin = isAdminUser(roleIds, user)
+  const allAgents = agentsData?.items || []
+  const agents = filterVisibleAgents(allAgents, { includeInternal: isAdmin })
   
   // Filter agents by search query
   const filteredAgents = agents.filter(agent =>

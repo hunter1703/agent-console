@@ -54,12 +54,18 @@ const JOB_PRIORITY: Record<AgentJobGroupKey, number> = {
 }
 
 /**
- * Identifies internal, debug, sandbox, or test agents so they can be hidden
- * from everyday users.
+ * Identifies internal, debug, sandbox, classifier, sub-step, or test agents so
+ * they can be hidden from everyday users (and shown only to admins).
  */
 export function isInternalOrTestAgent(agent: Partial<HomeAgent>): boolean {
   const meta = (agent.metadata || {}) as Record<string, unknown>
-  if (meta.internal === true || meta.isTest === true || meta.visibility === 'internal') {
+  if (
+    meta.internal === true ||
+    meta.isTest === true ||
+    meta.visibility === 'internal' ||
+    meta.subagent === true ||
+    meta.isSubagent === true
+  ) {
     return true
   }
 
@@ -75,9 +81,31 @@ export function isInternalOrTestAgent(agent: Partial<HomeAgent>): boolean {
     .toLowerCase()
     .replace(/[_-]+/g, ' ')
 
-  return /\b(test|testing|eval|benchmark|sandbox|debug|internal|fixture|dummy|poc|staging|qa)\b/.test(
-    fields
-  )
+  if (
+    /\b(test|testing|eval|benchmark|sandbox|debug|internal|fixture|dummy|poc|staging|qa|classifier|classifiers|subagent)\b/.test(
+      fields
+    ) ||
+    /\bstory\s*phase\b/.test(fields) ||
+    /\b(phase|step)\s*\d+\b/.test(fields)
+  ) {
+    return true
+  }
+
+  const description = (agent.description || '').toLowerCase().replace(/[_-]+/g, ' ')
+  return /\b(internal\s+(use|only|agent|step|classifier)|sub\s*agent)\b/.test(description)
+}
+
+/**
+ * Filters agents for the active user role, hiding internal/test agents
+ * (including classifiers and Story Phase steps) from non-admins.
+ */
+export function filterVisibleAgents<T extends Partial<HomeAgent>>(
+  agents: T[],
+  options: { includeInternal: boolean }
+): T[] {
+  return options.includeInternal
+    ? [...agents]
+    : agents.filter((agent) => !isInternalOrTestAgent(agent))
 }
 
 export function classifyAgentJob(agent: Partial<HomeAgent>): AgentJobGroupKey {
@@ -138,9 +166,7 @@ export function groupAgentsByJob(
   agents: HomeAgent[],
   options: { includeInternal: boolean }
 ): { orderedAgents: HomeAgent[]; groups: AgentJobGroup[] } {
-  const visible = options.includeInternal
-    ? [...agents]
-    : agents.filter((agent) => !isInternalOrTestAgent(agent))
+  const visible = filterVisibleAgents(agents, options)
 
   visible.sort((a, b) => {
     const scoreDiff = scoreAgentImportance(b) - scoreAgentImportance(a)

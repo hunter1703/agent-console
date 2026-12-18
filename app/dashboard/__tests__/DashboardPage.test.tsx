@@ -26,6 +26,30 @@ vi.mock('@/lib/api/services', () => ({
         updatedTime: new Date().toISOString(),
       },
       {
+        id: 'story-agent',
+        agentId: 'story-agent',
+        name: 'Story Agent',
+        description: 'Writes interactive stories',
+        createdTime: new Date().toISOString(),
+        updatedTime: new Date().toISOString(),
+      },
+      {
+        id: 'story-phase-1',
+        agentId: 'story-phase-1',
+        name: 'Story Phase 1',
+        description: 'First story step',
+        createdTime: new Date().toISOString(),
+        updatedTime: new Date().toISOString(),
+      },
+      {
+        id: 'intent-classifier',
+        agentId: 'intent-classifier',
+        name: 'Intent Classifier',
+        description: 'Routes incoming chats',
+        createdTime: new Date().toISOString(),
+        updatedTime: new Date().toISOString(),
+      },
+      {
         id: 'test-eval',
         agentId: 'test-eval',
         name: 'Internal Test Agent',
@@ -154,9 +178,35 @@ describe('DashboardPage (Home)', () => {
     expect(mockListMemories).not.toHaveBeenCalled()
 
     expect(await screen.findByText('Social Writer')).toBeInTheDocument()
+    expect(screen.getByText('Story Agent')).toBeInTheDocument()
     expect(screen.getByText('Top pick')).toBeInTheDocument()
     expect(screen.getByText('Customer & Social')).toBeInTheDocument()
+    expect(screen.queryByText('Story Phase 1')).not.toBeInTheDocument()
+    expect(screen.queryByText('Intent Classifier')).not.toBeInTheDocument()
     expect(screen.queryByText('Internal Test Agent')).not.toBeInTheDocument()
+  })
+
+  it('shows classifiers and Story Phase steps to admins only', async () => {
+    useAuthStore.setState({
+      isAuthenticated: true,
+      isChecking: false,
+      user: { id: 'admin-1', displayName: 'Megh Thakkar' },
+      roleIds: ['admin'],
+    })
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <DashboardPage />
+      </QueryClientProvider>
+    )
+
+    expect(await screen.findByText('Story Phase 1')).toBeInTheDocument()
+    expect(screen.getByText('Intent Classifier')).toBeInTheDocument()
+    expect(screen.getByText('Internal Test Agent')).toBeInTheDocument()
   })
 
   it('shows Things learned on Home when the live memory API is enabled', async () => {

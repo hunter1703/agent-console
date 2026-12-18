@@ -48,6 +48,30 @@ describe('isInternalOrTestAgent and groupAgentsByJob', () => {
     const adminResult = groupAgentsByJob(agents, { includeInternal: true })
     expect(adminResult.orderedAgents).toHaveLength(4)
   })
+
+  it('hides classifiers and Story Phase 1-4 steps from normal users while keeping Story Agent visible', () => {
+    const agents: HomeAgent[] = [
+      makeAgent({ id: 'story-agent', name: 'Story Agent', description: 'Creates full stories end-to-end' }),
+      makeAgent({ id: 'story-phase-1', name: 'Story Phase 1', description: 'Outline step' }),
+      makeAgent({ id: 'story-phase-2', name: 'Story Phase 2', description: 'Drafting step' }),
+      makeAgent({ id: 'story-phase-3', name: 'Story Phase 3', description: 'Revision step' }),
+      makeAgent({ id: 'story-phase-4', name: 'Story Phase 4', description: 'Polish step' }),
+      makeAgent({ id: 'intent-classifier', name: 'Intent Classifier', description: 'Routes incoming requests' }),
+    ]
+
+    expect(isInternalOrTestAgent(agents[0])).toBe(false)
+    expect(isInternalOrTestAgent(agents[1])).toBe(true)
+    expect(isInternalOrTestAgent(agents[2])).toBe(true)
+    expect(isInternalOrTestAgent(agents[3])).toBe(true)
+    expect(isInternalOrTestAgent(agents[4])).toBe(true)
+    expect(isInternalOrTestAgent(agents[5])).toBe(true)
+
+    const userResult = groupAgentsByJob(agents, { includeInternal: false })
+    expect(userResult.orderedAgents.map(a => a.id)).toEqual(['story-agent'])
+
+    const adminResult = groupAgentsByJob(agents, { includeInternal: true })
+    expect(adminResult.orderedAgents).toHaveLength(6)
+  })
 })
 
 describe('computeTodaySummary', () => {
