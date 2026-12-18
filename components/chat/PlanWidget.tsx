@@ -102,6 +102,7 @@ const PlanWidgetComponent = function PlanWidget({ plan, onTaskClick }: PlanWidge
             exit={{ opacity: 0, x: -20 }}
             transition={{ duration: 0.2, ease: 'easeOut' }}
             onClick={handleNavigateUp}
+            aria-label={parentTask ? `Back to ${parentTask.name}` : 'Back to plan'}
             className="absolute left-0 top-6 z-10 cursor-pointer -translate-x-full pr-3"
           >
             <motion.div

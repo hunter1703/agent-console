@@ -22,6 +22,7 @@ export interface ToggleProps {
   disabled?: boolean
   size?: 'sm' | 'md' | 'lg'
   label?: string
+  'aria-label'?: string
   className?: string
 }
 
@@ -31,6 +32,7 @@ export function Toggle({
   disabled = false,
   size = 'md',
   label,
+  'aria-label': ariaLabel,
   className,
 }: ToggleProps) {
   const sizes = {
@@ -53,6 +55,7 @@ export function Toggle({
         type="button"
         role="switch"
         aria-checked={checked}
+        aria-label={ariaLabel || label || 'Toggle setting'}
         disabled={disabled}
         onClick={() => !disabled && onChange(!checked)}
         className={cn(

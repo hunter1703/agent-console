@@ -95,6 +95,7 @@ export function MapWidget({
             <button
               type="button"
               onClick={() => update(entries.filter((_, i) => i !== index))}
+              aria-label="Remove entry"
               title="Remove"
               className="p-2 mt-1 hover:bg-surface-hover rounded-lg transition-colors"
             >

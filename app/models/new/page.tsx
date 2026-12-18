@@ -66,6 +66,7 @@ export default function NewModelPage() {
                 variant="ghost"
                 size="sm"
                 onClick={() => router.push('/models')}
+                aria-label="Back to models"
                 className="p-2"
               >
                 <ArrowLeft size={20} />

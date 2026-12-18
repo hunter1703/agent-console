@@ -117,6 +117,7 @@ export function LoginForm() {
           <button
             type="submit"
             disabled={isLoading}
+            aria-label={isLoading ? 'Signing in' : undefined}
             className="w-full py-3 px-4 bg-gradient-to-r from-primary to-orange-500 hover:from-primary-hover hover:to-orange-600 text-white font-medium rounded-xl shadow-lg shadow-primary/25 hover:shadow-primary/40 transform hover:-translate-y-0.5 transition-all flex items-center justify-center group disabled:opacity-70 disabled:cursor-not-allowed disabled:transform-none"
           >
             {isLoading ? (

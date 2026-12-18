@@ -474,8 +474,9 @@ export function KnowledgeToolCard({
                   : 'text-text-tertiary hover:text-text-primary'
               )}
               title="Visual Document Reader"
+              aria-label="Visual document reader"
             >
-              <Eye size={12} />
+              <Eye size={12} aria-hidden="true" />
               <span className="hidden sm:inline">Visual</span>
             </button>
             <button
@@ -487,8 +488,9 @@ export function KnowledgeToolCard({
                   : 'text-text-tertiary hover:text-text-primary'
               )}
               title="Raw JSON Payload"
+              aria-label="Raw JSON payload"
             >
-              <Code size={12} />
+              <Code size={12} aria-hidden="true" />
               <span className="hidden sm:inline">JSON</span>
             </button>
           </div>

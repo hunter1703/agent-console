@@ -333,6 +333,7 @@ export function LookupWidget({
           {!isMultiple && selectedOptions.length > 0 && !disabled && (
             <button
               type="button"
+              aria-label="Clear selection"
               onClick={(e) => {
                 e.stopPropagation()
                 handleRemove(selectedOptions[0].id)

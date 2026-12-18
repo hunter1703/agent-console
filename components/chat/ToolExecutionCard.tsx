@@ -366,8 +366,9 @@ const ToolExecutionCardComponent = function ToolExecutionCard({
                   : 'text-text-tertiary hover:text-text-primary'
               )}
               title="Visual Formatted Presentation"
+              aria-label="Visual formatted presentation"
             >
-              <Eye size={12} />
+              <Eye size={12} aria-hidden="true" />
               <span className="hidden sm:inline">Visual</span>
             </button>
             <button
@@ -379,8 +380,9 @@ const ToolExecutionCardComponent = function ToolExecutionCard({
                   : 'text-text-tertiary hover:text-text-primary'
               )}
               title="Raw JSON Payload"
+              aria-label="Raw JSON payload"
             >
-              <Code size={12} />
+              <Code size={12} aria-hidden="true" />
               <span className="hidden sm:inline">JSON</span>
             </button>
           </div>

@@ -100,6 +100,7 @@ export default function ConnectionPage() {
                 variant="ghost"
                 size="sm"
                 onClick={() => router.push('/connections')}
+                aria-label="Back to connections"
                 className="p-2"
               >
                 <ArrowLeft size={20} />

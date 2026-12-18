@@ -58,6 +58,8 @@ export function FormSection({
             <button
               type="button"
               onClick={() => setIsExpanded(!isExpanded)}
+              aria-expanded={isExpanded}
+              aria-label={isExpanded ? `Collapse ${name}` : `Expand ${name}`}
               className="p-1 hover:bg-surface-hover rounded transition-colors cursor-pointer"
             >
               <motion.div
