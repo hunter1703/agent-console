@@ -86,12 +86,17 @@ export function ChatSidebar({
           sessions={(sessionsData?.items || []).map((s) => {
             const sessionAgent = (agentsData?.items || []).find((a) => a.id === s.agentId)
             const extra = s as Session & { agentName?: string; lastMessage?: string }
+            const sessionTitle = s.name || 'Untitled Session'
+            const candidateLastMessage = extra.lastMessage?.trim()
             return {
               id: s.id,
-              sessionTitle: s.name || 'Untitled Session',
+              sessionTitle,
               agentName: displayAgentName(sessionAgent?.name || extra.agentName, 'Assistant'),
               agentId: s.agentId,
-              lastMessage: extra.lastMessage || s.name || 'Untitled Session',
+              lastMessage:
+                candidateLastMessage && candidateLastMessage !== sessionTitle.trim()
+                  ? candidateLastMessage
+                  : undefined,
               lastActivity: new Date(s.updatedTime || s.createdTime || Date.now()),
             }
           })}

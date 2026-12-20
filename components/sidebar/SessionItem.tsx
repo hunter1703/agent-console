@@ -79,6 +79,10 @@ const SessionItemComponent = function SessionItem({
   const [isHovered, setIsHovered] = useState(false)
   const { shouldAnimate } = useReducedMotion()
   const hasChildren = childCount > 0
+  const trimmedLastMessage = lastMessage?.trim()
+  const showLastMessage = Boolean(
+    trimmedLastMessage && trimmedLastMessage !== sessionTitle.trim()
+  )
 
   // Calculate left padding based on depth
   const leftPadding = 8 + depth * 16
@@ -182,9 +186,9 @@ const SessionItemComponent = function SessionItem({
                   {agentName}
                 </span>
               </div>
-              {lastMessage && (
+              {showLastMessage && (
                 <p className="text-[10px] text-text-tertiary truncate mt-1 leading-snug">
-                  {lastMessage}
+                  {trimmedLastMessage}
                 </p>
               )}
               <p 
