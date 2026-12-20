@@ -19,6 +19,7 @@ import { useState, memo } from 'react'
 import { cn } from '@/lib/utils'
 import { springPresets } from '@/lib/constants/animations'
 import { formatRelativeTime } from '@/lib/utils/formatDate'
+import { getAgentColor } from '@/lib/utils/agentColor'
 import { useReducedMotion } from '@/lib/hooks/useReducedMotion'
 
 export interface SessionItemProps {
@@ -78,31 +79,6 @@ const SessionItemComponent = function SessionItem({
   const [isHovered, setIsHovered] = useState(false)
   const { shouldAnimate } = useReducedMotion()
   const hasChildren = childCount > 0
-
-  // Generate a consistent color for the agent based on agent name (similar to sessions page)
-  const getAgentColor = (agentName: string) => {
-    if (!agentName || agentName === 'Unknown Agent' || agentName === 'Loading...') return 'bg-gray-500'
-    
-    const colors = [
-      'bg-blue-500',
-      'bg-green-500', 
-      'bg-purple-500',
-      'bg-pink-500',
-      'bg-indigo-500',
-      'bg-yellow-500',
-      'bg-red-500',
-      'bg-teal-500',
-      'bg-orange-500',
-      'bg-cyan-500'
-    ]
-    
-    // Simple hash function to get consistent color for same agent name
-    let hash = 0
-    for (let i = 0; i < agentName.length; i++) {
-      hash = ((hash << 5) - hash + agentName.charCodeAt(i)) & 0xffffffff
-    }
-    return colors[Math.abs(hash) % colors.length]
-  }
 
   // Calculate left padding based on depth
   const leftPadding = 8 + depth * 16
@@ -200,8 +176,8 @@ const SessionItemComponent = function SessionItem({
               </div>
               <div className="flex items-center gap-2 mt-1">
                 <span className={cn(
-                  "px-2 py-0.5 text-[10px] font-medium text-white rounded-full whitespace-nowrap inline-block",
-                  getAgentColor(agentName)
+                  "px-2 py-0.5 text-[10px] font-medium rounded-full whitespace-nowrap inline-block",
+                  getAgentColor(agentId || agentName)
                 )}>
                   {agentName}
                 </span>

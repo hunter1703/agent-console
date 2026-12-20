@@ -30,6 +30,7 @@ import { queryKeys } from '@/lib/query/client'
 import { useUIStore, useToasts, useDialogs } from '@/lib/store/ui'
 import { springPresets } from '@/lib/constants/animations'
 import { formatRelativeTime } from '@/lib/utils/formatDate'
+import { getAgentColor } from '@/lib/utils/agentColor'
 import { getSessionCountLabel } from '@/lib/utils/sessions'
 import { cn } from '@/lib/utils'
 
@@ -183,31 +184,8 @@ export default function SessionsPage() {
     searchQuery,
   })
 
-  // Generate a consistent color for the agent based on agent name
-  const getAgentColor = (agentId?: string) => {
-    const agentName = getAgentName(agentId)
-    if (!agentName || agentName === 'Unknown Agent' || agentName === 'Loading...') return 'bg-gray-500'
-    
-    const colors = [
-      'bg-blue-500',
-      'bg-green-500', 
-      'bg-purple-500',
-      'bg-pink-500',
-      'bg-indigo-500',
-      'bg-yellow-500',
-      'bg-red-500',
-      'bg-teal-500',
-      'bg-orange-500',
-      'bg-cyan-500'
-    ]
-    
-    // Simple hash function to get consistent color for same agent name
-    let hash = 0
-    for (let i = 0; i < agentName.length; i++) {
-      hash = ((hash << 5) - hash + agentName.charCodeAt(i)) & 0xffffffff
-    }
-    return colors[Math.abs(hash) % colors.length]
-  }
+  const getSessionAgentColor = (agentId?: string) =>
+    getAgentColor(getAgentName(agentId) || agentId)
 
   // Group sessions by parent-child relationships
   const groupedSessions = filteredSessions.reduce((acc, session) => {
@@ -435,7 +413,7 @@ export default function SessionsPage() {
                             onToggleExpansion={() => toggleSessionExpansion(parent.id)}
                             onSessionClick={handleSessionClick}
                             onSessionDelete={handleDeleteSession}
-                            getAgentColor={getAgentColor}
+                            getAgentColor={getSessionAgentColor}
                             getAgentName={getAgentName}
                           />
                         ))}
@@ -532,7 +510,7 @@ function SessionTableGroup({
             
             <div className="flex items-center gap-2 ml-2">
               <span className={cn(
-                "px-2 py-1 text-xs font-medium text-white rounded-full whitespace-nowrap inline-block",
+                "px-2 py-1 text-xs font-medium rounded-full whitespace-nowrap inline-block",
                 getAgentColor(parent.agentId)
               )}>
                 {getAgentName(parent.agentId)}
@@ -588,7 +566,7 @@ function SessionTableGroup({
               
               <div className="flex items-center gap-2 ml-2">
                 <span className={cn(
-                  "px-2 py-1 text-xs font-medium text-white rounded-full whitespace-nowrap inline-block",
+                  "px-2 py-1 text-xs font-medium rounded-full whitespace-nowrap inline-block",
                   getAgentColor(child.agentId)
                 )}>
                   {getAgentName(child.agentId)}

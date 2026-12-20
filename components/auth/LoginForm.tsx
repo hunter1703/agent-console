@@ -57,7 +57,7 @@ export function LoginForm() {
             transition={{ type: "spring", stiffness: 260, damping: 20 }}
             className="w-16 h-16 bg-gradient-to-br from-primary to-orange-400 rounded-2xl mx-auto flex items-center justify-center mb-4 shadow-lg shadow-primary/30"
           >
-            <ShieldCheck className="w-8 h-8 text-white" />
+            <ShieldCheck className="w-8 h-8 text-stone-950" />
           </motion.div>
           <h2 className="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-gray-900 to-gray-600 dark:from-white dark:to-gray-300">
             Welcome Back
@@ -118,7 +118,7 @@ export function LoginForm() {
             type="submit"
             disabled={isLoading}
             aria-label={isLoading ? 'Signing in' : undefined}
-            className="w-full py-3 px-4 bg-gradient-to-r from-primary to-orange-500 hover:from-primary-hover hover:to-orange-600 text-white font-medium rounded-xl shadow-lg shadow-primary/25 hover:shadow-primary/40 transform hover:-translate-y-0.5 transition-all flex items-center justify-center group disabled:opacity-70 disabled:cursor-not-allowed disabled:transform-none"
+            className="w-full py-3 px-4 bg-gradient-to-r from-primary to-orange-500 hover:from-primary-hover hover:to-orange-600 text-stone-950 font-semibold rounded-xl shadow-lg shadow-primary/25 hover:shadow-primary/40 transform hover:-translate-y-0.5 transition-all flex items-center justify-center group disabled:opacity-70 disabled:cursor-not-allowed disabled:transform-none"
           >
             {isLoading ? (
               <Loader2 className="w-5 h-5 animate-spin" />

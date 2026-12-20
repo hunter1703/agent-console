@@ -64,7 +64,7 @@ export function SidebarToggle({
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1',
               'transition-colors duration-200',
               isActive
-                ? 'text-white'
+                ? 'text-stone-950 font-semibold'
                 : 'text-text-secondary hover:text-text-primary',
             )}
             role="tab"

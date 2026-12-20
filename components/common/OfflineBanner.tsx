@@ -49,7 +49,7 @@ export function OfflineBanner({ className = '' }: OfflineBannerProps) {
           transition={springPresets.gentle}
           className={`fixed top-0 left-0 right-0 z-50 ${className}`}
         >
-          <div className="bg-gradient-to-r from-warning to-warning/80 text-white shadow-lg">
+          <div className="bg-gradient-to-r from-warning to-warning/80 text-stone-950 shadow-lg">
             <div className="container mx-auto px-4 py-3">
               <div className="flex items-center justify-between gap-4">
                 {/* Icon and message */}
