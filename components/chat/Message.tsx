@@ -184,6 +184,13 @@ const MessageComponent = function Message({
   })
 
   const displayContent = cleanMessageContent(content)
+  const trimmedDisplayContent = displayContent?.trim() ?? ''
+  const hasRealText = trimmedDisplayContent.length > 0
+  const hasAttachments = Boolean(attachments && attachments.length > 0)
+
+  if (!isUser && !hasRealText && !hasAttachments) {
+    return null
+  }
 
   // Handle copy with success feedback
   const handleCopy = async () => {
@@ -335,15 +342,15 @@ const MessageComponent = function Message({
         {/* AGENT MESSAGE - Markdown rendered */}
         {!isUser && (
           <div className="relative">
-            <MarkdownRenderer content={displayContent} showCopyButton={false} />
-            {attachments && attachments.length > 0 && (
-              <div className="flex flex-col gap-1 mt-2">
+            {hasRealText && <MarkdownRenderer content={displayContent} showCopyButton={false} />}
+            {hasAttachments && attachments && (
+              <div className={cn('flex flex-col gap-1', hasRealText && 'mt-2')}>
                 {attachments.map((att) => (
                   <AttachmentPreview key={att.source} attachment={att} />
                 ))}
               </div>
             )}
-            {displayContent && (
+            {hasRealText && (
               <AnswerActions
                 messageId={id}
                 content={displayContent}

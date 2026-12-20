@@ -134,4 +134,54 @@ describe('ChatHeader and ChatTimeline helpers', () => {
     await user.click(sendButton)
     expect(onSend).not.toHaveBeenCalled()
   })
+
+  it('hides empty bubble header and AnswerActions on textless tool-only agent turns while keeping tool cards visible', () => {
+    const scrollRef = createRef<HTMLDivElement>()
+    const emptyAgentMsg = {
+      id: 'a-empty',
+      messageId: 'a-empty',
+      sessionId: 's1',
+      role: 'assistant' as const,
+      content: '   \n  ',
+      createdTime: '2026-12-20T10:00:00Z',
+      updatedTime: '2026-12-20T10:00:00Z',
+    }
+
+    render(
+      <ChatTimeline
+        timeline={[
+          { type: 'tool_call', id: 'tc-1' },
+          { type: 'message', id: 'a-empty', role: 'assistant' },
+        ]}
+        streamingMessages={{}}
+        messageById={new Map([['a-empty', emptyAgentMsg]])}
+        activeToolCalls={{
+          'tc-1': {
+            toolCallId: 'tc-1',
+            toolName: 'brave_search',
+            status: 'completed',
+            startTime: '2026-12-20T10:00:00Z',
+            endTime: '2026-12-20T10:00:01Z',
+          },
+        }}
+        activePlan={null}
+        interruptsMap={new Map()}
+        correctionEvents={{}}
+        queuedMessageIds={[]}
+        isStreaming={false}
+        isSending={false}
+        scrollContainerRef={scrollRef}
+        resolveAgentName={() => 'Web Research'}
+        onUnsendMessage={vi.fn()}
+        onRollbackMessage={vi.fn()}
+        onFollowUp={vi.fn()}
+        onDismissCorrection={vi.fn()}
+      />
+    )
+
+    expect(screen.getByText('Finished searching the web')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Copy answer' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Make shorter' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Web Research')).not.toBeInTheDocument()
+  })
 })

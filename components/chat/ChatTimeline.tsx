@@ -149,6 +149,10 @@ export function ChatTimeline({
 
       if (streaming) {
         const isUserMsg = item.role === 'user'
+        const cleanStreamText = cleanMessageContent(streaming.content)
+        if (!isUserMsg && !cleanStreamText.trim()) {
+          return null
+        }
         const displayName = isUserMsg ? 'You' : resolveAgentName(item.agentId)
         return (
           <div
@@ -175,7 +179,7 @@ export function ChatTimeline({
                 </span>
               </div>
               <div className="text-[15px] text-text-primary whitespace-pre-wrap break-words leading-[1.75] font-normal tracking-[-0.01em] select-text cursor-text">
-                <SmoothText content={cleanMessageContent(streaming.content)} />
+                <SmoothText content={cleanStreamText} />
                 {!streaming.isComplete && (
                   <span className="inline-block ml-1 w-2 h-4 bg-text-primary animate-pulse" />
                 )}
