@@ -16,6 +16,7 @@ import { getFriendlyPlanProgress, getFriendlyToolProgress } from '@/lib/utils/fr
 import { SmoothText } from '@/components/chat/SmoothText'
 import { ToolExecutionCard } from '@/components/chat/ToolExecutionCard'
 import { TypingIndicator } from '@/components/chat/TypingIndicator'
+import { FailedReplyCard, shouldShowFailedReplyCard } from '@/components/chat/FailedReplyCard'
 import { VirtualTimelineList } from '@/components/chat/VirtualTimelineList'
 import { WebSearchToolCard, isWebSearchTool } from '@/components/chat/WebSearchToolCard'
 import type { Message as ApiMessage } from '@/lib/api/types'
@@ -91,12 +92,16 @@ export interface ChatTimelineProps {
   queuedMessageIds: string[]
   isStreaming: boolean
   isSending: boolean
+  sessionStatus?: string
+  connectionStatus?: string
   activeSessionId?: string
   agentAvatar?: string
   scrollContainerRef: RefObject<HTMLDivElement | null>
   resolveAgentName: (agentId?: string) => string
   onUnsendMessage: (messageId: string) => void
   onRollbackMessage: (messageId: string, content: string, runId: string) => void
+  onRetryLastMessage?: () => void
+  onStartNewChat?: () => void
   onFollowUp?: (prompt: string) => void
   actionsDisabled?: boolean
   onDismissCorrection: (correctionId: string) => void
@@ -113,12 +118,16 @@ export function ChatTimeline({
   queuedMessageIds,
   isStreaming,
   isSending,
+  sessionStatus,
+  connectionStatus,
   activeSessionId,
   agentAvatar,
   scrollContainerRef,
   resolveAgentName,
   onUnsendMessage,
   onRollbackMessage,
+  onRetryLastMessage,
+  onStartNewChat,
   onFollowUp,
   actionsDisabled = false,
   onDismissCorrection,
@@ -367,6 +376,16 @@ export function ChatTimeline({
     return null
   }
 
+  const showFailedReply = shouldShowFailedReplyCard({
+    sessionStatus,
+    connectionStatus,
+    isStreaming,
+    isSending,
+    timeline,
+    messageById,
+    streamingMessages,
+  })
+
   return (
     <div className="space-y-0" data-testid="message-list">
       <VirtualTimelineList
@@ -381,6 +400,14 @@ export function ChatTimeline({
         <div className="mt-6" data-testid="typing-indicator">
           <TypingIndicator />
         </div>
+      )}
+
+      {showFailedReply && onRetryLastMessage && (
+        <FailedReplyCard
+          onRetry={onRetryLastMessage}
+          onStartNewChat={onStartNewChat}
+          isRetrying={isSending}
+        />
       )}
     </div>
   )

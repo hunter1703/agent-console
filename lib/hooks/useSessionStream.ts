@@ -121,7 +121,9 @@ export function useSessionStream(
 
         // Close any existing connection to a *different* session
         if (existingConn) {
-          console.log('Closing previous SSE connection')
+          if (process.env.NODE_ENV !== 'production') {
+            console.log('Closing previous SSE connection')
+          }
           existingConn.close()
           chatStore.setSSEConnection(null)
         }
@@ -175,7 +177,9 @@ export function useSessionStream(
             // to just let the replay merge into what's already here rather than wiping
             // known-good local state and trusting a fresh connection to rebuild it all.
 
-            console.log('Opening SSE stream for session:', session.id, 'status:', session.status)
+            if (process.env.NODE_ENV !== 'production') {
+              console.log('Opening SSE stream for session:', session.id, 'status:', session.status)
+            }
             const stream = openManagedSessionStream(session.id, {
               onEvent: (rawData) => eventHandler.handleEvent(rawData, session.id),
               onStatusChange: (status) => {
@@ -218,7 +222,9 @@ export function useSessionStream(
       // tearing down the session that was just established.
       if (isNavigatingToSessionRef.current) return
 
-      console.log('No sessionId in URL, clearing active session')
+      if (process.env.NODE_ENV !== 'production') {
+        console.log('No sessionId in URL, clearing active session')
+      }
       const chatStore = useChatStore.getState()
 
       if (chatStore.sseConnection) {

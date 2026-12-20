@@ -141,12 +141,16 @@ function ChatPageContent() {
                   queuedMessageIds={chat.queuedMessageIds}
                   isStreaming={chat.isStreaming}
                   isSending={chat.isSending}
+                  sessionStatus={chat.activeSession?.status ?? chat.session?.status}
+                  connectionStatus={chat.activeSession?.connectionStatus}
                   activeSessionId={chat.activeSession?.sessionId}
                   agentAvatar={chat.displayAgent?.avatar}
                   scrollContainerRef={scrollContainerRef}
                   resolveAgentName={chat.resolveAgentName}
                   onUnsendMessage={chat.handleUnsendMessage}
                   onRollbackMessage={chat.handleRollbackMessage}
+                  onRetryLastMessage={chat.handleRetryLastMessage}
+                  onStartNewChat={chat.handleNewChat}
                   onFollowUp={(prompt) => chat.handleSendMessage(prompt)}
                   actionsDisabled={chat.isSending || chat.isStreaming || chat.isInputDisabled}
                   onDismissCorrection={chat.removeCorrectionEvent}

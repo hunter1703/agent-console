@@ -415,6 +415,26 @@ export function useChatController() {
     setInputValue(prompt)
   }
 
+  const handleRetryLastMessage = () => {
+    for (let i = allMessages.length - 1; i >= 0; i--) {
+      const msg = allMessages[i]
+      if (msg.role === 'user') {
+        const attachments: ChatAttachmentInput[] | undefined = msg.attachments?.map((att) => ({
+          type: 'file',
+          fileDetails: {
+            name: att.name,
+            source: att.source,
+            type: att.type,
+            mimeType: att.mimeType,
+            size: att.size,
+          },
+        }))
+        void handleSendMessage(msg.content, attachments)
+        return
+      }
+    }
+  }
+
   const handleStopGeneration = () => {
     sendGenerationRef.current++
     sendAbortControllerRef.current?.abort()
@@ -560,6 +580,7 @@ export function useChatController() {
     isWaitingForMessages,
     resolveAgentName,
     handleSendMessage,
+    handleRetryLastMessage,
     handlePromptClick,
     handleStopGeneration,
     handleNewChat,
