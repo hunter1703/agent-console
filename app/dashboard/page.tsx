@@ -40,6 +40,8 @@ import { useChatStore } from '@/lib/store/chat'
 import { useUIStore } from '@/lib/store/ui'
 import { useInterruptStore } from '@/lib/stores/interruptStore'
 import { cn } from '@/lib/utils/cn'
+import { getAgentColorClasses } from '@/lib/utils/agentColor'
+import { getUniqueAgentInitials } from '@/lib/utils/displayAgentName'
 import { formatFriendlyError } from '@/lib/utils/friendlyErrors'
 import { computeTodaySummary, groupAgentsByJob, isInternalOrTestAgent } from '@/lib/utils/homeDashboard'
 import { isAdminUser } from '@/lib/utils/roles'
@@ -132,6 +134,7 @@ export default function DashboardPage() {
   const userName = resolveUserName(user)
   const greeting = getTimeOfDayGreeting(userName)
   const topAgentId = orderedAgents[0]?.id
+  const initialsById = useMemo(() => getUniqueAgentInitials(orderedAgents), [orderedAgents])
 
   const handleAgentClick = (agentId: string) => {
     useChatStore.getState().clearAllSessions()
@@ -361,6 +364,8 @@ export default function DashboardPage() {
                               <Avatar
                                 src={agent.avatar}
                                 name={displayName}
+                                initials={initialsById[agent.id]}
+                                colorClassName={getAgentColorClasses(agent.id || displayName).avatarClass}
                                 size="md"
                                 variant="agent"
                               />
@@ -383,7 +388,7 @@ export default function DashboardPage() {
                                 <p className="text-[11px] font-medium text-text-tertiary mt-0.5">
                                   {groupLabel}
                                 </p>
-                                <p className="text-sm text-text-secondary mt-1.5 line-clamp-2 leading-relaxed">
+                                <p className="text-sm text-text-secondary mt-1.5 line-clamp-3 leading-relaxed">
                                   {agent.description?.trim() || 'Ready to help with your daily tasks.'}
                                 </p>
                               </div>

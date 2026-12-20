@@ -21,12 +21,15 @@ import { cn } from '@/lib/utils'
 import { springPresets } from '@/lib/constants/animations'
 import { Avatar } from '@/components/common/Avatar'
 import { useReducedMotion } from '@/lib/hooks/useReducedMotion'
+import { displayAgentName } from '@/lib/utils/displayAgentName'
 
 export interface AgentCardProps {
   id: string
   name: string
   description?: string
   avatarUrl?: string
+  initials?: string
+  colorClassName?: string
   isActive?: boolean
   onClick?: () => void
   className?: string
@@ -39,6 +42,8 @@ function arePropsEqual(prevProps: AgentCardProps, nextProps: AgentCardProps): bo
     prevProps.name === nextProps.name &&
     prevProps.description === nextProps.description &&
     prevProps.avatarUrl === nextProps.avatarUrl &&
+    prevProps.initials === nextProps.initials &&
+    prevProps.colorClassName === nextProps.colorClassName &&
     prevProps.isActive === nextProps.isActive &&
     prevProps.className === nextProps.className
   )
@@ -49,12 +54,15 @@ const AgentCardComponent = function AgentCard({
   name,
   description,
   avatarUrl,
+  initials,
+  colorClassName,
   isActive = false,
   onClick,
   className,
 }: AgentCardProps) {
   const [isHovered, setIsHovered] = useState(false)
   const { shouldAnimate } = useReducedMotion()
+  const formattedName = displayAgentName(name)
 
   return (
     <motion.div
@@ -86,7 +94,9 @@ const AgentCardComponent = function AgentCard({
         {/* Avatar */}
         <Avatar
           src={avatarUrl}
-          name={name}
+          name={formattedName}
+          initials={initials}
+          colorClassName={colorClassName}
           size="md"
           variant="agent"
         />
@@ -95,7 +105,7 @@ const AgentCardComponent = function AgentCard({
         <div className="flex-1 min-w-0">
           {/* Name */}
           <h3 className="text-sm font-semibold text-text-primary truncate">
-            {name}
+            {formattedName}
           </h3>
 
           {/* Description */}

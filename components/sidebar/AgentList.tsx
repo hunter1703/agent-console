@@ -20,6 +20,8 @@ import { springPresets } from '@/lib/constants/animations'
 import { AgentCard } from './AgentCard'
 import { Skeleton } from '@/components/common/Skeleton'
 import { useReducedMotion } from '@/lib/hooks/useReducedMotion'
+import { getAgentColorClasses } from '@/lib/utils/agentColor'
+import { displayAgentName, getUniqueAgentInitials } from '@/lib/utils/displayAgentName'
 
 export interface Agent {
   id: string
@@ -111,6 +113,8 @@ export function AgentList({
   }
 
   // Agent list
+  const initialsById = getUniqueAgentInitials(agents)
+
   return (
     <motion.div
       variants={containerVariants}
@@ -118,23 +122,30 @@ export function AgentList({
       animate="visible"
       className={cn('space-y-2 px-3 py-2', className)}
     >
-      {agents.map((agent) => (
-        <motion.div
-          key={agent.id}
-          variants={shouldAnimate ? itemVariants : undefined}
-          initial={shouldAnimate ? "hidden" : false}
-          animate={shouldAnimate ? "visible" : undefined}
-        >
-          <AgentCard
-            id={agent.id}
-            name={agent.name}
-            description={agent.description}
-            avatarUrl={agent.avatarUrl}
-            isActive={agent.id === activeAgentId}
-            onClick={() => onAgentClick?.(agent.id)}
-          />
-        </motion.div>
-      ))}
+      {agents.map((agent) => {
+        const formattedName = displayAgentName(agent.name)
+        const colorClasses = getAgentColorClasses(agent.id || formattedName)
+
+        return (
+          <motion.div
+            key={agent.id}
+            variants={shouldAnimate ? itemVariants : undefined}
+            initial={shouldAnimate ? "hidden" : false}
+            animate={shouldAnimate ? "visible" : undefined}
+          >
+            <AgentCard
+              id={agent.id}
+              name={formattedName}
+              description={agent.description}
+              avatarUrl={agent.avatarUrl}
+              initials={initialsById[agent.id]}
+              colorClassName={colorClasses.avatarClass}
+              isActive={agent.id === activeAgentId}
+              onClick={() => onAgentClick?.(agent.id)}
+            />
+          </motion.div>
+        )
+      })}
     </motion.div>
   )
 }

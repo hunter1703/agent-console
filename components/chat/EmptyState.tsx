@@ -24,6 +24,8 @@ import { getAgentDisplayName } from '@/lib/hooks/useAgentInfo'
 import { useReducedMotion } from '@/lib/hooks/useReducedMotion'
 import { useAuthStore } from '@/lib/store/auth'
 import { cn } from '@/lib/utils'
+import { getAgentColorClasses } from '@/lib/utils/agentColor'
+import { getAgentInitials } from '@/lib/utils/displayAgentName'
 import {
   getAgentStarterPrompts,
   getTimeOfDayGreeting,
@@ -88,6 +90,8 @@ export function EmptyState({
         <Avatar
           src={agent?.avatar}
           name={agentName}
+          initials={getAgentInitials(agentName)}
+          colorClassName={getAgentColorClasses(agent?.id || agentName).avatarClass}
           size="lg"
           variant="agent"
           className="mx-auto shadow-md"

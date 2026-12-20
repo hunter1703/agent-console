@@ -31,6 +31,7 @@ import { useUIStore, useToasts, useDialogs } from '@/lib/store/ui'
 import { springPresets } from '@/lib/constants/animations'
 import { formatRelativeTime } from '@/lib/utils/formatDate'
 import { getAgentColor } from '@/lib/utils/agentColor'
+import { displayAgentName } from '@/lib/utils/displayAgentName'
 import { getSessionCountLabel } from '@/lib/utils/sessions'
 import { cn } from '@/lib/utils'
 
@@ -164,10 +165,11 @@ export default function SessionsPage() {
   
   // Helper function to get agent name by ID
   const getAgentName = (agentId?: string) => {
-    if (!agentId) return 'Unknown Agent'
+    if (!agentId) return 'Assistant'
     if (agentsLoading) return 'Loading...'
-    if (!agentsData) return 'Unknown Agent'
-    return agentsData[agentId]?.name || 'Unknown Agent'
+    if (!agentsData) return 'Assistant'
+    const rawName = agentsData[agentId]?.name
+    return rawName ? displayAgentName(rawName, 'Assistant') : 'Assistant'
   }
   
   // Filter sessions by search query

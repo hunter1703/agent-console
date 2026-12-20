@@ -21,6 +21,8 @@ import { springPresets } from '@/lib/constants/animations'
 export interface AvatarProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
   name: string
   src?: string
+  initials?: string
+  colorClassName?: string
   size?: 'sm' | 'md' | 'lg'
   variant?: 'user' | 'agent'
   interactive?: boolean
@@ -29,6 +31,8 @@ export interface AvatarProps extends Omit<HTMLAttributes<HTMLDivElement>, 'child
 export function Avatar({
   name,
   src,
+  initials: customInitials,
+  colorClassName,
   size = 'md',
   variant = 'user',
   interactive = false,
@@ -57,7 +61,7 @@ export function Avatar({
     return name.slice(0, 1).toUpperCase()
   }
 
-  const initials = getInitials(name)
+  const initials = customInitials?.trim() || getInitials(name)
 
   // Size dimensions for Next.js Image
   const sizeDimensions = {
@@ -90,7 +94,7 @@ export function Avatar({
           'overflow-hidden transition-all duration-200',
           // Size and variant
           sizeStyles[size],
-          !src && variantStyles[variant],
+          !src && (colorClassName || variantStyles[variant]),
           // Interactive cursor and shadow
           'cursor-pointer hover:shadow-lg',
           className
@@ -121,7 +125,7 @@ export function Avatar({
         'overflow-hidden transition-all duration-200',
         // Size and variant
         sizeStyles[size],
-        !src && variantStyles[variant],
+        !src && (colorClassName || variantStyles[variant]),
         className
       )}
       {...props}

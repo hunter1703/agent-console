@@ -179,7 +179,9 @@ describe('DashboardPage (Home)', () => {
     expect(mockListMemories).not.toHaveBeenCalled()
 
     expect(await screen.findByText('Social Writer')).toBeInTheDocument()
-    expect(screen.getByText('Story Agent')).toBeInTheDocument()
+    expect(screen.getByText('Story')).toBeInTheDocument()
+    expect(screen.getByText('SW')).toBeInTheDocument()
+    expect(screen.getByText('ST')).toBeInTheDocument()
     const grid = screen.getByTestId('assistants-grid')
     expect(within(grid).getAllByTestId('agent-card')).toHaveLength(2)
     expect(within(grid).getByText('Customer & Social')).toBeInTheDocument()
@@ -189,14 +191,14 @@ describe('DashboardPage (Home)', () => {
     expect(topPickBadge).toHaveClass('text-amber-950', 'dark:text-amber-100', 'dark:bg-amber-400/20')
     expect(screen.queryByText('Story Phase 1')).not.toBeInTheDocument()
     expect(screen.queryByText('Intent Classifier')).not.toBeInTheDocument()
-    expect(screen.queryByText('Internal Test Agent')).not.toBeInTheDocument()
+    expect(screen.queryByText('Internal Test')).not.toBeInTheDocument()
 
     // Group filter chips keep single-card groups browsable without forcing sparse desktop rows
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Writing & Creative' }))
     expect(within(screen.getByTestId('assistants-grid')).getAllByTestId('agent-card')).toHaveLength(1)
     expect(screen.queryByText('Social Writer')).not.toBeInTheDocument()
-    expect(screen.getByText('Story Agent')).toBeInTheDocument()
+    expect(screen.getByText('Story')).toBeInTheDocument()
   })
 
   it('shows classifiers and Story Phase steps to admins only', async () => {
@@ -219,7 +221,7 @@ describe('DashboardPage (Home)', () => {
 
     expect(await screen.findByText('Story Phase 1')).toBeInTheDocument()
     expect(screen.getByText('Intent Classifier')).toBeInTheDocument()
-    expect(screen.getByText('Internal Test Agent')).toBeInTheDocument()
+    expect(screen.getByText('Internal Test')).toBeInTheDocument()
   })
 
   it('shows Things learned on Home when the live memory API is enabled', async () => {

@@ -7,6 +7,7 @@ import { AgentList, SessionList, Sidebar, SidebarToggle } from '@/components/sid
 import type { Agent, PaginatedResult, Session } from '@/lib/api/services'
 import { useAuthStore } from '@/lib/store/auth'
 import { useChatStore } from '@/lib/store/chat'
+import { displayAgentName } from '@/lib/utils/displayAgentName'
 import { filterVisibleAgents } from '@/lib/utils/homeDashboard'
 import { isAdminUser } from '@/lib/utils/roles'
 
@@ -88,7 +89,7 @@ export function ChatSidebar({
             return {
               id: s.id,
               sessionTitle: s.name || 'Untitled Session',
-              agentName: sessionAgent?.name || extra.agentName || 'Agent',
+              agentName: displayAgentName(sessionAgent?.name || extra.agentName, 'Assistant'),
               agentId: s.agentId,
               lastMessage: extra.lastMessage || s.name || 'Untitled Session',
               lastActivity: new Date(s.updatedTime || s.createdTime || Date.now()),

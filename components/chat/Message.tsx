@@ -26,6 +26,8 @@ import { cn, cleanMessageContent } from '@/lib/utils'
 import { springPresets } from '@/lib/constants/animations'
 import { Avatar } from '@/components/common/Avatar'
 import { useReducedMotion } from '@/lib/hooks/useReducedMotion'
+import { getAgentColorClasses } from '@/lib/utils/agentColor'
+import { displayAgentName, getAgentInitials } from '@/lib/utils/displayAgentName'
 import { MarkdownRenderer } from '@/components/markdown/MarkdownRenderer'
 import { AttachmentPreview } from './AttachmentPreview'
 import { AnswerActions } from './AnswerActions'
@@ -244,7 +246,9 @@ const MessageComponent = function Message({
         >
           <Avatar
             src={senderAvatar}
-            name={senderName}
+            name={isUser ? senderName : displayAgentName(senderName)}
+            initials={isUser ? undefined : getAgentInitials(senderName)}
+            colorClassName={isUser ? undefined : getAgentColorClasses(senderName).avatarClass}
             size="sm"
             variant={isUser ? 'user' : 'agent'}
           />

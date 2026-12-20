@@ -8,6 +8,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { getAgent } from '@/lib/api/services'
 import { queryKeys } from '@/lib/query/client'
+import { displayAgentName } from '@/lib/utils/displayAgentName'
 
 export interface AgentInfo {
   id: string
@@ -60,5 +61,6 @@ export function getAgentDisplayName(
   fallback = 'Assistant'
 ): string {
   if (!agentInfo) return fallback
-  return agentInfo.displayName || agentInfo.name || fallback
+  const rawName = agentInfo.displayName || agentInfo.name
+  return displayAgentName(rawName, fallback)
 }
