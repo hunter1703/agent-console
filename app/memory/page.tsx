@@ -102,7 +102,7 @@ export default function MemoryPage() {
                 What I remember about you
               </h1>
               {ENABLE_MEMORY_PANEL && !ENABLE_MEMORY_API && (
-                <span className="px-2.5 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary">
+                <span className="px-2.5 py-1 rounded-full text-xs font-medium bg-amber-500/15 text-amber-800 dark:bg-primary/15 dark:text-primary">
                   Sample preview
                 </span>
               )}
