@@ -234,7 +234,7 @@ export function Header() {
                       <span
                         data-testid="desktop-approvals-badge"
                         aria-label={`${pendingApprovalCount} pending approvals`}
-                        className="min-w-5 h-5 px-1.5 rounded-full bg-primary text-stone-950 dark:text-zinc-950 text-[11px] font-bold leading-5 text-center"
+                        className="min-w-5 h-5 px-1.5 rounded-full bg-primary text-text-inverse text-[11px] font-bold leading-5 text-center"
                       >
                         {pendingApprovalCount > 99 ? '99+' : pendingApprovalCount}
                       </span>
@@ -433,7 +433,7 @@ export function Header() {
                     <span
                       data-testid="approvals-badge"
                       aria-label={`${pendingApprovalCount} pending approvals`}
-                      className="absolute -top-1.5 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-primary text-white text-[10px] font-bold leading-4 text-center"
+                      className="absolute -top-1.5 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-primary text-text-inverse text-[10px] font-bold leading-4 text-center"
                     >
                       {pendingApprovalCount > 99 ? '99+' : pendingApprovalCount}
                     </span>

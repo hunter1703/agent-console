@@ -26,7 +26,7 @@ export function ShimmerButton({ children, onClick, className }: ShimmerButtonPro
       onClick={onClick}
       className={cn(
         'relative overflow-hidden px-6 py-3 rounded-lg',
-        'bg-primary text-white font-medium',
+        'bg-primary text-text-inverse font-medium',
         'transition-all duration-200',
         'hover:shadow-lg',
         className

@@ -88,7 +88,7 @@ export function BinaryDecisionInput({
         disabled={disabled || isSubmitting}
         whileHover={hoverScale}
         whileTap={tapScale}
-        className="flex-1 min-w-20 min-h-11 flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-white text-sm font-semibold shadow-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+        className="flex-1 min-w-20 min-h-11 flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-text-inverse text-sm font-semibold shadow-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
       >
         {isSubmitting && clickedButton === 'confirm' ? (
           <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />

@@ -93,7 +93,7 @@ export function PresetSelector({ presets, onSelect, onSkip }: PresetSelectorProp
                     exit={{ scale: 0, opacity: 0 }}
                     transition={springPresets.bouncy}
                   >
-                    <Check className="w-4 h-4 text-white" />
+                    <Check className="w-4 h-4 text-text-inverse" />
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -141,7 +141,7 @@ export function PresetSelector({ presets, onSelect, onSkip }: PresetSelectorProp
             px-6 py-2 rounded-lg font-medium transition-colors
             ${
               selectedPreset
-                ? 'bg-primary text-white hover:bg-primary-hover'
+                ? 'bg-primary text-text-inverse hover:bg-primary-hover'
                 : 'bg-surface-hover text-text-tertiary cursor-not-allowed'
             }
           `}

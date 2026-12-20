@@ -408,7 +408,7 @@ export function LookupWidget({
                             w-5 h-5 rounded border-2 flex items-center justify-center flex-shrink-0 mt-0.5
                             ${selected ? 'bg-primary border-primary' : 'border-border-medium'}
                           `}>
-                            {selected && <Check className="w-3 h-3 text-white" />}
+                            {selected && <Check className="w-3 h-3 text-text-inverse" />}
                           </div>
                         )}
                         

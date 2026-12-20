@@ -333,7 +333,7 @@ function InterruptRequestCardComponent({
                       type="button"
                       onClick={handleSendEdit}
                       disabled={isSubmitting || !editNote.trim()}
-                      className="min-h-11 px-4 rounded-lg text-xs font-semibold bg-primary text-white hover:bg-primary-hover transition-colors disabled:opacity-50 cursor-pointer"
+                      className="min-h-11 px-4 rounded-lg text-xs font-semibold bg-primary text-text-inverse hover:bg-primary-hover transition-colors disabled:opacity-50 cursor-pointer"
                     >
                       Send edit
                     </button>

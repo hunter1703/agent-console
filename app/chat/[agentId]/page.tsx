@@ -185,7 +185,7 @@ export default function ChatPage() {
                 >
                   {msg.role === 'assistant' && (
                     <div className="w-8 h-8 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center flex-shrink-0">
-                      <span className="text-white font-semibold text-sm">
+                      <span className="text-text-inverse font-semibold text-sm">
                         {agent.name.charAt(0).toUpperCase()}
                       </span>
                     </div>
@@ -195,13 +195,13 @@ export default function ChatPage() {
                     className={cn(
                       'max-w-[70%] rounded-2xl px-4 py-3',
                       msg.role === 'user'
-                        ? 'bg-primary text-white'
+                        ? 'bg-primary text-text-inverse'
                         : 'bg-surface border border-border-subtle'
                     )}
                   >
                     <p className={cn(
                       'text-sm whitespace-pre-wrap',
-                      msg.role === 'user' ? 'text-white' : 'text-text-primary'
+                      msg.role === 'user' ? 'text-text-inverse' : 'text-text-primary'
                     )}>
                       {msg.content}
                     </p>

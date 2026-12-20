@@ -67,43 +67,43 @@ export const lightTheme = {
 
 export const darkTheme = {
   // Backgrounds
-  background: '#09090B',
-  surface: '#18181B',
-  surfaceHover: '#27272A',
-  surfaceElevated: '#1F1F23',
+  background: '#14110F',
+  surface: '#1E1A17',
+  surfaceHover: '#2A2521',
+  surfaceElevated: '#25201C',
   
   // Text
   text: {
-    primary: '#FAFAFA',
-    secondary: '#A1A1AA',
-    tertiary: '#71717A',
-    inverse: '#09090B',
+    primary: '#EEE8DF',
+    secondary: '#CFC7BC',
+    tertiary: '#A69D92',
+    inverse: '#1C1917',
   },
   
   // Accents
-  primary: '#FAFAFA',
-  primaryHover: '#E4E4E7',
-  primaryLight: '#27272A',
-  primaryGlow: 'rgba(250, 250, 250, 0.1)',
+  primary: '#FBBF24',
+  primaryHover: '#FCD34D',
+  primaryLight: '#3A2E12',
+  primaryGlow: 'rgba(251, 191, 36, 0.16)',
   
   secondary: '#60A5FA',
   secondaryLight: '#1E3A5F',
   
   // Borders
   border: {
-    subtle: '#27272A',
-    medium: '#3F3F46',
-    strong: '#52525B',
-    accent: '#FAFAFA',
+    subtle: '#2A2521',
+    medium: '#3D3631',
+    strong: '#574E46',
+    accent: '#FBBF24',
   },
   
   // Semantic
-  success: '#10B981',
+  success: '#34D399',
   successLight: '#064E3B',
-  error: '#EF4444',
+  error: '#F87171',
   errorLight: '#7F1D1D',
-  warning: '#F59E0B',
-  warningLight: '#78350F',
+  warning: '#FBBF24',
+  warningLight: '#3A2E12',
   info: '#60A5FA',
   infoLight: '#1E3A8A',
   

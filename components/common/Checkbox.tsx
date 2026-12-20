@@ -65,7 +65,7 @@ export function Checkbox({
               transition={springPresets.bouncy}
               className="absolute inset-0 flex items-center justify-center"
             >
-              <Check size={14} className="text-white" strokeWidth={3} />
+              <Check size={14} className="text-text-inverse" strokeWidth={3} />
             </motion.div>
           )}
         </AnimatePresence>

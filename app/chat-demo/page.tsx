@@ -135,7 +135,7 @@ export default function ChatDemoPage() {
           <div className="flex items-center gap-4">
             <button
               onClick={() => setShowEmpty(!showEmpty)}
-              className="px-4 py-2 rounded-lg bg-primary text-white text-sm font-medium hover:bg-primary/90 transition-colors cursor-pointer"
+              className="px-4 py-2 rounded-lg bg-primary text-text-inverse text-sm font-medium hover:bg-primary/90 transition-colors cursor-pointer"
             >
               {showEmpty ? 'Show Messages' : 'Show Empty State'}
             </button>
