@@ -154,7 +154,7 @@ export function StepWizard({
                         animate={{ scale: 1, rotate: 0 }}
                         exit={{ scale: 0, rotate: 180 }}
                         transition={springPresets.bouncy}
-                        className="text-white"
+                        className="text-stone-950"
                       >
                         <Check className="w-5 h-5" />
                       </motion.div>
@@ -162,10 +162,10 @@ export function StepWizard({
                       <motion.span
                         key="number"
                         className={`text-sm font-semibold ${
-                          isActive 
-                            ? 'text-text-inverse' 
-                            : isComplete 
-                              ? 'text-white' 
+                          isActive
+                            ? 'text-text-inverse'
+                            : isComplete
+                              ? 'text-stone-950'
                               : 'text-text-tertiary'
                         }`}
                         initial={{ scale: 0 }}

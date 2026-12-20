@@ -223,7 +223,7 @@ export function Header() {
                     className={cn(
                       'flex items-center gap-1.5 lg:gap-2 px-2.5 lg:px-3.5 py-2 min-h-11 rounded-md text-[13px] lg:text-sm font-medium transition-colors whitespace-nowrap',
                       active
-                        ? 'bg-primary/10 text-primary'
+                        ? 'bg-amber-500/15 text-amber-800 dark:bg-primary/15 dark:text-primary'
                         : 'text-text-secondary hover:text-text-primary hover:bg-surface-hover'
                     )}
                     aria-current={active ? 'page' : undefined}
@@ -341,7 +341,7 @@ export function Header() {
                       className={cn(
                         'flex items-center gap-3 w-full min-h-11 px-3 py-2.5 rounded-xl transition-colors',
                         active
-                          ? 'bg-primary/10 text-primary'
+                          ? 'bg-amber-500/15 text-amber-800 dark:bg-primary/15 dark:text-primary'
                           : 'text-text-primary hover:bg-surface-hover'
                       )}
                       aria-current={active ? 'page' : undefined}
@@ -422,7 +422,7 @@ export function Header() {
                 className={cn(
                   'flex-1 min-w-11 min-h-11 flex flex-col items-center justify-center gap-1 rounded-lg px-1 transition-colors',
                   active
-                    ? 'text-primary font-semibold'
+                    ? 'bg-amber-500/15 text-amber-800 dark:bg-primary/15 dark:text-primary font-semibold'
                     : 'text-text-secondary hover:text-text-primary'
                 )}
                 aria-current={active ? 'page' : undefined}
@@ -453,7 +453,7 @@ export function Header() {
             className={cn(
               'flex-1 min-w-11 min-h-11 flex flex-col items-center justify-center gap-1 rounded-lg px-1 transition-colors cursor-pointer',
               moreOpen || isMoreRouteActive
-                ? 'text-primary font-semibold'
+                ? 'bg-amber-500/15 text-amber-800 dark:bg-primary/15 dark:text-primary font-semibold'
                 : 'text-text-secondary hover:text-text-primary'
             )}
           >

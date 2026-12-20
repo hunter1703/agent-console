@@ -225,4 +225,22 @@ describe('Header, mobile tab bar, and floating controls', () => {
     rerender(<Header />)
     expect(screen.queryByRole('dialog', { name: 'More navigation and settings' })).not.toBeInTheDocument()
   })
+
+  it('uses warm amber accent styles on active desktop and mobile nav items', () => {
+    mockUsePathname.mockReturnValue('/dashboard')
+
+    render(<Header />)
+
+    const desktopNav = screen.getByRole('navigation', { name: 'Main navigation' })
+    const desktopActive = within(desktopNav).getByRole('link', { name: 'Home' })
+    expect(desktopActive).toHaveAttribute('aria-current', 'page')
+    expect(desktopActive).toHaveClass('text-amber-800')
+    expect(desktopActive).toHaveClass('dark:text-primary')
+
+    const mobileNav = screen.getByRole('navigation', { name: 'Mobile navigation' })
+    const mobileActive = within(mobileNav).getByRole('link', { name: 'Home' })
+    expect(mobileActive).toHaveAttribute('aria-current', 'page')
+    expect(mobileActive).toHaveClass('text-amber-800')
+    expect(mobileActive).toHaveClass('dark:text-primary')
+  })
 })

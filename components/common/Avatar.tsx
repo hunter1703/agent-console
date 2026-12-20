@@ -44,7 +44,7 @@ export function Avatar({
 
   // Variant styles
   const variantStyles = {
-    user: 'bg-gradient-to-br from-primary to-secondary text-white',
+    user: 'bg-amber-200 text-stone-950 border border-amber-300 dark:bg-amber-400 dark:text-stone-950 dark:border-amber-300',
     agent: 'bg-surface border border-border-medium text-text-primary',
   }
 

@@ -183,7 +183,7 @@ export default function DashboardPage() {
         <div className="max-w-6xl mx-auto w-full px-4 md:px-6 py-8 space-y-10">
           {/* Greeting */}
           <section>
-            <p className="text-sm font-medium text-primary mb-1">{greeting}</p>
+            <p className="text-sm font-medium text-amber-700 dark:text-primary mb-1">{greeting}</p>
             <h1 className="text-3xl font-bold text-text-primary">Here&apos;s your day</h1>
             <p className="text-text-secondary mt-1">
               Check what happened today or tap an assistant to get started.

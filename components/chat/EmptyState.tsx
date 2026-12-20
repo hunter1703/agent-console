@@ -94,7 +94,7 @@ export function EmptyState({
         />
       </motion.div>
 
-      <p className="text-sm font-medium text-primary mb-1">{greeting}</p>
+      <p className="text-sm font-medium text-amber-700 dark:text-primary mb-1">{greeting}</p>
 
       <h2 className="text-2xl font-semibold text-text-primary mb-2">{agentName}</h2>
 

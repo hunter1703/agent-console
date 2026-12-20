@@ -60,8 +60,9 @@ describe('Avatar', () => {
     it('should render user variant', () => {
       render(<Avatar name="John Doe" variant="user" />)
       const avatar = screen.getByText('JD').parentElement
-      expect(avatar).toHaveClass('bg-gradient-to-br')
-      expect(avatar).toHaveClass('from-primary')
+      expect(avatar).toHaveClass('bg-amber-200')
+      expect(avatar).toHaveClass('text-stone-950')
+      expect(avatar).toHaveClass('dark:bg-amber-400')
     })
 
     it('should render agent variant', () => {
