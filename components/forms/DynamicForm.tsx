@@ -526,11 +526,7 @@ export function DynamicForm({
 
   // No schema
   if (!schema || !layout || steps.length === 0) {
-    return (
-      <div className="p-6 bg-surface border border-border-subtle rounded-lg">
-        <p className="text-text-secondary">No schema available</p>
-      </div>
-    )
+    return null
   }
 
   // Show preset selector first (only in CREATE mode)

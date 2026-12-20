@@ -23,6 +23,7 @@ import { AppLogo } from '@/components/common/AppLogo'
 import { listConnections, deleteConnection, type Connection } from '@/lib/api/connections'
 import { getFriendlyAppInfo } from '@/lib/constants/apps'
 import { useUIStore, useToasts, useDialogs } from '@/lib/store/ui'
+import { cn } from '@/lib/utils/cn'
 
 export default function ConnectionsPage() {
   const router = useRouter()
@@ -78,7 +79,7 @@ export default function ConnectionsPage() {
               <div className="mb-4 sm:mb-0">
                 <h1 className="text-3xl font-bold text-text-primary">Connections</h1>
                 <p className="text-text-tertiary mt-2">
-                  Connect apps like Gmail and Google Calendar so your assistants can use them
+                  Connect the apps your assistants can use, like Gmail, Google Calendar or Instagram.
                 </p>
               </div>
               <Button
@@ -165,8 +166,10 @@ export default function ConnectionsPage() {
             ) : (
               <div className="flex-1 overflow-y-auto border border-border-subtle rounded-xl">
                 {filteredConnections.map(connection => {
-                  const appKey = (connection as Partial<Connection>).appName || connection.name
+                  const partial = connection as Partial<Connection>
+                  const appKey = partial.appName || connection.name || ''
                   const friendlyApp = getFriendlyAppInfo(appKey, connection.name)
+                  const isKnownApp = friendlyApp.logoId !== 'default'
 
                   return (
                   <div
@@ -176,14 +179,19 @@ export default function ConnectionsPage() {
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <AppLogo appId={appKey} fallbackName={connection.name} size="md" />
-                      <div className="min-w-0">
-                        <div className="font-medium text-text-primary text-sm truncate">
+                      <div className="min-w-0 flex items-center gap-2 flex-wrap">
+                        <span className="font-medium text-text-primary text-sm truncate">
                           {connection.name}
-                        </div>
-                        {(connection as Partial<Connection>).appName && (
-                          <div className="text-xs text-text-tertiary truncate">
+                        </span>
+                        {isKnownApp && (
+                          <span
+                            className={cn(
+                              'px-2 py-0.5 rounded-full text-xs font-medium inline-flex items-center flex-shrink-0',
+                              friendlyApp.badgeClass
+                            )}
+                          >
                             {friendlyApp.name}
-                          </div>
+                          </span>
                         )}
                       </div>
                     </div>

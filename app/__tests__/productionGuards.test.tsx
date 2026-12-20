@@ -34,17 +34,19 @@ describe('Production demo route proxy & DynamicForm defensive guards', () => {
     expect(devRes.status).toBe(200)
   })
 
-  it('renders fallback instead of throwing when DynamicForm layout.fields is missing', () => {
-    render(
-      <DynamicForm
-        assetType="Agent"
-        mode="CREATE"
-        schema={{ type: 'object', properties: {} } as unknown as FormSchema}
-        layout={{} as unknown as FormLayout}
-        onSubmit={vi.fn()}
-      />
-    )
+  it('renders nothing instead of throwing when DynamicForm layout.fields is missing', () => {
+    expect(() =>
+      render(
+        <DynamicForm
+          assetType="Agent"
+          mode="CREATE"
+          schema={{ type: 'object', properties: {} } as unknown as FormSchema}
+          layout={{} as unknown as FormLayout}
+          onSubmit={vi.fn()}
+        />
+      )
+    ).not.toThrow()
 
-    expect(screen.getByText('No schema available')).toBeInTheDocument()
+    expect(screen.queryByText('No schema available')).not.toBeInTheDocument()
   })
 })

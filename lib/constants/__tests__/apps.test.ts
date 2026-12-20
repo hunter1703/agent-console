@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   getFriendlyAppInfo,
   getFriendlyAuthTypeLabel,
+  getFriendlyFieldLabel,
   getLookupPlaceholder,
   getSelectPlaceholder,
   isConnectorAppAsset,
@@ -40,5 +41,14 @@ describe('apps branding and copy helpers', () => {
     expect(isConnectorAppAsset('ConnectorApp')).toBe(true)
     expect(isConnectorAuthTypeAsset('ConnectorAuthType')).toBe(true)
     expect(isConnectorAppAsset('Agent')).toBe(false)
+  })
+
+  it('maps Auth Type and Inputs field labels to plain English and resolves embedded app names', () => {
+    expect(getFriendlyFieldLabel('Auth Type')).toBe('How to sign in')
+    expect(getFriendlyFieldLabel('Inputs')).toBe('Details')
+    expect(getFriendlyFieldLabel('App Name')).toBe('App Name')
+
+    expect(getFriendlyAppInfo('Work Gmail').name).toBe('Gmail')
+    expect(getFriendlyAppInfo('instagram-shop').logoId).toBe('instagram')
   })
 })

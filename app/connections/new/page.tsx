@@ -60,7 +60,7 @@ export default function NewConnectionPage() {
               <div>
                 <h1 className="text-3xl font-bold text-text-primary">Create New Connection</h1>
                 <p className="text-text-tertiary mt-1">
-                  Set up how agents reach an external app or MCP server
+                  Connect the apps your assistants can use, like Gmail, Google Calendar or Instagram.
                 </p>
               </div>
             </div>

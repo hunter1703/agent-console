@@ -2,6 +2,7 @@
 
 import { motion } from 'framer-motion'
 import type { LayoutField } from '@/lib/types/schema'
+import { getFriendlyFieldLabel } from '@/lib/constants/apps'
 import { WidgetFactory } from './widgets/WidgetFactory'
 import { FieldPresetSelector } from './FieldPresetSelector'
 
@@ -49,7 +50,7 @@ export function FormField({
       <div className="flex items-center justify-between">
         <label className="block">
           <span className="text-sm font-medium text-text-primary">
-            {field.label}
+            {getFriendlyFieldLabel(field.label)}
             {isRequired && <span className="text-error ml-1">*</span>}
           </span>
           {field.helpText && (

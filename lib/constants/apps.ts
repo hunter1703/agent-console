@@ -49,72 +49,72 @@ const APP_CATALOG: Record<string, AppCatalogEntry> = {
   gcalendar: {
     name: 'Google Calendar',
     logoId: 'gcalendar',
-    badgeClass: 'bg-blue-500/15 text-blue-600 dark:text-blue-400',
+    badgeClass: 'bg-blue-500/15 text-blue-700 dark:text-blue-300',
   },
   google_calendar: {
     name: 'Google Calendar',
     logoId: 'gcalendar',
-    badgeClass: 'bg-blue-500/15 text-blue-600 dark:text-blue-400',
+    badgeClass: 'bg-blue-500/15 text-blue-700 dark:text-blue-300',
   },
   googlecalendar: {
     name: 'Google Calendar',
     logoId: 'gcalendar',
-    badgeClass: 'bg-blue-500/15 text-blue-600 dark:text-blue-400',
+    badgeClass: 'bg-blue-500/15 text-blue-700 dark:text-blue-300',
   },
   gmail: {
     name: 'Gmail',
     logoId: 'gmail',
-    badgeClass: 'bg-red-500/15 text-red-600 dark:text-red-400',
+    badgeClass: 'bg-red-500/15 text-red-700 dark:text-red-300',
   },
   google_mail: {
     name: 'Gmail',
     logoId: 'gmail',
-    badgeClass: 'bg-red-500/15 text-red-600 dark:text-red-400',
+    badgeClass: 'bg-red-500/15 text-red-700 dark:text-red-300',
   },
   gdrive: {
     name: 'Google Drive',
     logoId: 'gdrive',
-    badgeClass: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+    badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
   },
   google_drive: {
     name: 'Google Drive',
     logoId: 'gdrive',
-    badgeClass: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+    badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
   },
   gsheets: {
     name: 'Google Sheets',
     logoId: 'gsheets',
-    badgeClass: 'bg-green-500/15 text-green-600 dark:text-green-400',
+    badgeClass: 'bg-green-500/15 text-green-700 dark:text-green-300',
   },
   google_sheets: {
     name: 'Google Sheets',
     logoId: 'gsheets',
-    badgeClass: 'bg-green-500/15 text-green-600 dark:text-green-400',
+    badgeClass: 'bg-green-500/15 text-green-700 dark:text-green-300',
   },
   gdocs: {
     name: 'Google Docs',
     logoId: 'gdocs',
-    badgeClass: 'bg-sky-500/15 text-sky-600 dark:text-sky-400',
+    badgeClass: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
   },
   google_docs: {
     name: 'Google Docs',
     logoId: 'gdocs',
-    badgeClass: 'bg-sky-500/15 text-sky-600 dark:text-sky-400',
+    badgeClass: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
   },
   brave: {
     name: 'Brave Search',
     logoId: 'brave',
-    badgeClass: 'bg-orange-500/15 text-orange-600 dark:text-orange-400',
+    badgeClass: 'bg-orange-500/15 text-orange-700 dark:text-orange-300',
   },
   brave_search: {
     name: 'Brave Search',
     logoId: 'brave',
-    badgeClass: 'bg-orange-500/15 text-orange-600 dark:text-orange-400',
+    badgeClass: 'bg-orange-500/15 text-orange-700 dark:text-orange-300',
   },
   brave_web_search: {
     name: 'Brave Search',
     logoId: 'brave',
-    badgeClass: 'bg-orange-500/15 text-orange-600 dark:text-orange-400',
+    badgeClass: 'bg-orange-500/15 text-orange-700 dark:text-orange-300',
   },
   github: {
     name: 'GitHub',
@@ -124,7 +124,7 @@ const APP_CATALOG: Record<string, AppCatalogEntry> = {
   slack: {
     name: 'Slack',
     logoId: 'slack',
-    badgeClass: 'bg-purple-500/15 text-purple-600 dark:text-purple-400',
+    badgeClass: 'bg-purple-500/15 text-purple-700 dark:text-purple-300',
   },
   notion: {
     name: 'Notion',
@@ -134,77 +134,77 @@ const APP_CATALOG: Record<string, AppCatalogEntry> = {
   linear: {
     name: 'Linear',
     logoId: 'linear',
-    badgeClass: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400',
+    badgeClass: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300',
   },
   instagram: {
     name: 'Instagram',
     logoId: 'instagram',
-    badgeClass: 'bg-pink-500/15 text-pink-600 dark:text-pink-400',
+    badgeClass: 'bg-pink-500/15 text-pink-700 dark:text-pink-300',
   },
   whatsapp: {
     name: 'WhatsApp',
     logoId: 'whatsapp',
-    badgeClass: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+    badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
   },
   youtube: {
     name: 'YouTube',
     logoId: 'youtube',
-    badgeClass: 'bg-red-500/15 text-red-600 dark:text-red-400',
+    badgeClass: 'bg-red-500/15 text-red-700 dark:text-red-300',
   },
   zoom: {
     name: 'Zoom',
     logoId: 'zoom',
-    badgeClass: 'bg-blue-500/15 text-blue-600 dark:text-blue-400',
+    badgeClass: 'bg-blue-500/15 text-blue-700 dark:text-blue-300',
   },
   stripe: {
     name: 'Stripe',
     logoId: 'stripe',
-    badgeClass: 'bg-violet-500/15 text-violet-600 dark:text-violet-400',
+    badgeClass: 'bg-violet-500/15 text-violet-700 dark:text-violet-300',
   },
   supabase: {
     name: 'Supabase',
     logoId: 'supabase',
-    badgeClass: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+    badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
   },
   figma: {
     name: 'Figma',
     logoId: 'figma',
-    badgeClass: 'bg-rose-500/15 text-rose-600 dark:text-rose-400',
+    badgeClass: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
   },
   canva: {
     name: 'Canva',
     logoId: 'canva',
-    badgeClass: 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-400',
+    badgeClass: 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300',
   },
   hubspot: {
     name: 'HubSpot',
     logoId: 'hubspot',
-    badgeClass: 'bg-orange-500/15 text-orange-600 dark:text-orange-400',
+    badgeClass: 'bg-orange-500/15 text-orange-700 dark:text-orange-300',
   },
   jira: {
     name: 'Jira',
     logoId: 'jira',
-    badgeClass: 'bg-blue-500/15 text-blue-600 dark:text-blue-400',
+    badgeClass: 'bg-blue-500/15 text-blue-700 dark:text-blue-300',
   },
   airtable: {
     name: 'Airtable',
     logoId: 'airtable',
-    badgeClass: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+    badgeClass: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
   },
   outlook: {
     name: 'Outlook',
     logoId: 'outlook',
-    badgeClass: 'bg-sky-500/15 text-sky-600 dark:text-sky-400',
+    badgeClass: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
   },
   teams: {
     name: 'Microsoft Teams',
     logoId: 'teams',
-    badgeClass: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400',
+    badgeClass: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300',
   },
   mcp: {
     name: 'Custom App',
     logoId: 'mcp',
-    badgeClass: 'bg-primary/15 text-primary',
+    badgeClass: 'bg-amber-500/15 text-amber-800 dark:bg-primary/15 dark:text-primary',
   },
 }
 
@@ -248,6 +248,30 @@ function toTitleCase(raw: string): string {
     .replace(/\b\w/g, char => char.toUpperCase())
 }
 
+const FIELD_LABELS: Record<string, string> = {
+  auth_type: 'How to sign in',
+  authtype: 'How to sign in',
+  connectorauthtype: 'How to sign in',
+  inputs: 'Details',
+}
+
+const SORTED_CATALOG_KEYS = Object.keys(APP_CATALOG).sort((a, b) => b.length - a.length)
+
+function findCatalogMatch(normalizedCandidate: string): AppCatalogEntry | undefined {
+  if (!normalizedCandidate) return undefined
+  if (APP_CATALOG[normalizedCandidate]) {
+    return APP_CATALOG[normalizedCandidate]
+  }
+  const tokens = normalizedCandidate.split('_').filter(Boolean)
+  for (const key of SORTED_CATALOG_KEYS) {
+    if (key === 'mcp') continue
+    if (normalizedCandidate.includes(key) && (key.includes('_') || tokens.includes(key))) {
+      return APP_CATALOG[key]
+    }
+  }
+  return undefined
+}
+
 /**
  * Resolves a technical app ID or name (e.g. `gcalendar`, `gmail`, `brave`)
  * into a friendly display name and brand logo metadata.
@@ -255,7 +279,7 @@ function toTitleCase(raw: string): string {
 export function getFriendlyAppInfo(idOrName: string, fallbackName?: string): FriendlyAppInfo {
   const normalizedId = normalizeKey(idOrName)
   const normalizedFallback = fallbackName ? normalizeKey(fallbackName) : ''
-  const match = APP_CATALOG[normalizedId] || (normalizedFallback ? APP_CATALOG[normalizedFallback] : undefined)
+  const match = findCatalogMatch(normalizedId) || findCatalogMatch(normalizedFallback)
 
   if (match) {
     return {
@@ -271,8 +295,24 @@ export function getFriendlyAppInfo(idOrName: string, fallbackName?: string): Fri
     id: idOrName,
     name: rawDisplay || 'App',
     logoId: 'default',
-    badgeClass: 'bg-primary/15 text-primary',
+    badgeClass: 'bg-amber-500/15 text-amber-800 dark:bg-primary/15 dark:text-primary',
   }
+}
+
+/**
+ * Turns technical form field labels like "Auth Type" and "Inputs" into plain English.
+ */
+export function getFriendlyFieldLabel(label?: string): string {
+  if (!label) return ''
+  const normalized = normalizeKey(label)
+  if (FIELD_LABELS[normalized]) {
+    return FIELD_LABELS[normalized]
+  }
+  const compact = normalized.replace(/_/g, '')
+  if (FIELD_LABELS[compact]) {
+    return FIELD_LABELS[compact]
+  }
+  return label
 }
 
 /**

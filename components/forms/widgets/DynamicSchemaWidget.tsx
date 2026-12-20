@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Loader2, ChevronDown, ChevronRight } from 'lucide-react'
+import { getFriendlyFieldLabel } from '@/lib/constants/apps'
 import { springPresets, fadeIn, slideDown } from '@/lib/constants/animations'
 import type { LayoutField, BuilderDefinition } from '@/lib/types/schema'
 import { resolveConditionalFields } from '@/lib/utils/jsonSchemaConditions'
@@ -285,7 +286,7 @@ export function DynamicSchemaWidget({
           >
             <ChevronRight className="w-4 h-4" />
           </motion.div>
-          {field.label}
+          {getFriendlyFieldLabel(field.label)}
           {field.currentAccess === 'REQUIRED' && (
             <span className="text-error">*</span>
           )}
@@ -321,18 +322,23 @@ export function DynamicSchemaWidget({
               <div className="p-4 bg-error-light border border-error rounded-lg">
                 <p className="text-sm text-error">{schemaError}</p>
               </div>
-            ) : nestedSchema ? (
+            ) : nestedSchema ? (() => {
+              const conditions = resolveConditionalFields(nestedSchema.schema || {}, { ...formData, ...(value || {}) })
+              const topLevelFields = Object.entries(nestedSchema.layout?.fields || {})
+                .filter(([pointer]) => !pointer.slice(1).includes('/'))
+                .sort(([, a], [, b]) => a.order - b.order)
+              const schemaProperties = nestedSchema.schema?.properties
+                ? Object.entries(nestedSchema.schema.properties)
+                : []
+
+              if (topLevelFields.length === 0 && schemaProperties.length === 0) {
+                return null
+              }
+
+              return (
               <div className="p-4 bg-surface rounded-lg">
                 {/* Render fields from layout if available, otherwise from JSON Schema */}
-                {(() => {
-                  // The conditions see the whole form too, as the auth type of a connection is outside its inputs
-                  const conditions = resolveConditionalFields(nestedSchema.schema || {}, { ...formData, ...(value || {}) })
-                  const topLevelFields = Object.entries(nestedSchema.layout?.fields || {})
-                    .filter(([pointer]) => !pointer.slice(1).includes('/'))
-                    .sort(([, a], [, b]) => a.order - b.order)
-
-                  if (topLevelFields.length > 0) {
-                    return (
+                {topLevelFields.length > 0 ? (
                       <div className="space-y-4">
                         {topLevelFields.map(([pointer, fieldDef]) => {
                           const fieldName = pointer.substring(1) // Remove leading "/"
@@ -348,7 +354,7 @@ export function DynamicSchemaWidget({
                           return (
                             <div key={pointer}>
                               <label className="block text-sm font-medium text-text-primary mb-2">
-                                {fieldDef.label}
+                                {getFriendlyFieldLabel(fieldDef.label)}
                                 {isRequired && <span className="text-error ml-1">*</span>}
                               </label>
                               <WidgetFactory
@@ -368,21 +374,21 @@ export function DynamicSchemaWidget({
                           )
                         })}
                       </div>
-                    )
-                  }
-
-                  if (nestedSchema.schema?.properties) {
-                    return (
+                ) : (
                       // Render from raw JSON Schema properties
                       <div className="space-y-4">
-                        {Object.entries(nestedSchema.schema.properties).map(([propName, propSchema]: [string, any]) => {
+                        {schemaProperties.map(([propName, propSchema]: [string, any]) => {
                           const fieldValue = value?.[propName]
                           const isRequired = nestedSchema.schema.required?.includes(propName) ?? false
                           
                           return (
                             <div key={propName}>
                               <label className="block text-sm font-medium text-text-primary mb-2">
-                                {propSchema.title || propName.charAt(0).toUpperCase() + propName.slice(1).replace(/([A-Z])/g, ' $1')}
+                                {getFriendlyFieldLabel(
+                                  propSchema.title ||
+                                    propName.charAt(0).toUpperCase() +
+                                      propName.slice(1).replace(/([A-Z])/g, ' $1')
+                                )}
                                 {isRequired && <span className="text-error ml-1">*</span>}
                               </label>
                               {propSchema.description && (
@@ -393,19 +399,10 @@ export function DynamicSchemaWidget({
                           )
                         })}
                       </div>
-                    )
-                  }
-
-                  return (
-                    <p className="text-sm text-text-tertiary">No configuration fields available</p>
-                  )
-                })()}
+                )}
               </div>
-            ) : (
-              <div className="p-4 text-sm text-text-tertiary">
-                No schema available
-              </div>
-            )}
+              )
+            })() : null}
           </motion.div>
         )}
       </AnimatePresence>
