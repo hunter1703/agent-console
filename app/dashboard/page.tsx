@@ -14,9 +14,11 @@ import { motion } from 'framer-motion'
 import {
   ArrowRight,
   Bot,
+  Check,
   CheckCircle2,
   Clock,
   MessageSquare,
+  Plug,
   Plus,
   Sparkles,
 } from 'lucide-react'
@@ -30,6 +32,7 @@ import { Skeleton } from '@/components/common/Skeleton'
 import { WinCelebration } from '@/components/common/WinCelebration'
 import { claimOneTimeCelebration } from '@/lib/utils/celebrations'
 import { ENABLE_MEMORY_PANEL, isLiveMemoryApiEnabled, listMemories } from '@/lib/api/memory'
+import { listConnections } from '@/lib/api/connections'
 import { listAgents, listSessions } from '@/lib/api/services'
 import { springPresets } from '@/lib/constants/animations'
 import { getAgentDisplayName } from '@/lib/hooks/useAgentInfo'
@@ -74,10 +77,16 @@ export default function DashboardPage() {
     staleTime: 5 * 60 * 1000,
   })
 
-  const { data: sessionsData } = useQuery({
+  const { data: sessionsData, isLoading: isLoadingSessions } = useQuery({
     queryKey: queryKeys.sessions.list({ sort: { field: 'updatedTime', order: 'DESC' } }),
     queryFn: () => listSessions({ sort: { field: 'updatedTime', order: 'DESC' } }),
     staleTime: 60 * 1000,
+  })
+
+  const { data: connectionsData } = useQuery({
+    queryKey: ['connections', 'list'],
+    queryFn: () => listConnections(),
+    staleTime: 2 * 60 * 1000,
   })
 
   const showLiveMemories = ENABLE_MEMORY_PANEL && isLiveMemoryApiEnabled()
@@ -133,13 +142,46 @@ export default function DashboardPage() {
 
   const userName = resolveUserName(user)
   const greeting = getTimeOfDayGreeting(userName)
-  const topAgentId = orderedAgents[0]?.id
+  const topAgent = orderedAgents[0]
+  const topAgentId = topAgent?.id
   const initialsById = useMemo(() => getUniqueAgentInitials(orderedAgents), [orderedAgents])
+  const hasAnySession = (sessionsData?.items?.length ?? 0) > 0
+  const hasAnyConnection = (connectionsData?.items?.length ?? 0) > 0
+  const showGetStartedCard = !isLoadingSessions && !hasAnySession
 
   const handleAgentClick = (agentId: string) => {
     useChatStore.getState().clearAllSessions()
     router.push(`/chat?agent=${agentId}`)
   }
+
+  const getStartedSteps = [
+    {
+      stepNumber: 1,
+      title: 'Connect an app',
+      description: 'Link Gmail, Google Calendar, or Instagram.',
+      done: hasAnyConnection,
+      icon: Plug,
+      onClick: () => router.push('/connections/new'),
+    },
+    {
+      stepNumber: 2,
+      title: 'Have your first chat',
+      description: topAgent
+        ? `Say hello to ${getAgentDisplayName(topAgent)}.`
+        : 'Open your top-pick assistant.',
+      done: hasAnySession,
+      icon: MessageSquare,
+      onClick: () => (topAgentId ? handleAgentClick(topAgentId) : router.push('/chat')),
+    },
+    {
+      stepNumber: 3,
+      title: 'See what your assistant remembers',
+      description: 'Review details saved from your chats.',
+      done: false,
+      icon: Sparkles,
+      onClick: () => router.push('/memory'),
+    },
+  ]
 
   const summaryCards = [
     {
@@ -193,43 +235,108 @@ export default function DashboardPage() {
             </p>
           </section>
 
-          {/* Today's Summary Cards */}
-          <section aria-label="Today summary">
-            <div
-              className={cn(
-                'grid gap-3 md:gap-4',
-                summaryCards.length === 4 ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-1 sm:grid-cols-3'
-              )}
-            >
-              {summaryCards.map((card) => {
-                const Icon = card.icon
-                return (
-                  <button
-                    key={card.label}
-                    type="button"
-                    onClick={() => router.push(card.href)}
-                    className="text-left rounded-2xl border border-border-subtle bg-surface p-4 hover:border-border-medium hover:bg-surface-hover transition-colors cursor-pointer min-h-11"
-                  >
-                    <div className="flex items-center justify-between gap-2 mb-3">
-                      <span
+          {/* Today's Summary Cards or Get Started */}
+          <section aria-label={showGetStartedCard ? 'Get started' : 'Today summary'}>
+            {showGetStartedCard ? (
+              <Card
+                data-testid="get-started-card"
+                className="p-5 md:p-6 border border-border-subtle bg-surface"
+              >
+                <div className="mb-4">
+                  <h2 className="text-lg font-semibold text-text-primary">Get started</h2>
+                  <p className="text-sm text-text-secondary mt-0.5">
+                    Three quick steps to put your assistants to work.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {getStartedSteps.map((step) => {
+                    const StepIcon = step.icon
+                    return (
+                      <button
+                        key={step.title}
+                        type="button"
+                        onClick={step.onClick}
                         className={cn(
-                          'w-9 h-9 rounded-xl inline-flex items-center justify-center',
-                          card.tone
+                          'text-left rounded-xl border p-4 min-h-11 transition-colors cursor-pointer flex items-start gap-3',
+                          step.done
+                            ? 'border-emerald-500/30 bg-emerald-500/5 hover:bg-emerald-500/10'
+                            : 'border-border-subtle bg-background hover:border-border-medium hover:bg-surface-hover'
                         )}
                       >
-                        <Icon size={18} aria-hidden="true" />
-                      </span>
-                    </div>
-                    <div className="text-2xl font-bold text-text-primary tabular-nums">
-                      {card.value}
-                    </div>
-                    <div className="text-xs font-medium text-text-secondary mt-0.5">
-                      {card.label}
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
+                        <span
+                          aria-label={step.done ? 'Completed' : `Step ${step.stepNumber}`}
+                          className={cn(
+                            'w-7 h-7 rounded-full flex-shrink-0 inline-flex items-center justify-center text-xs font-bold border mt-0.5',
+                            step.done
+                              ? 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30 dark:bg-emerald-400/20 dark:text-emerald-300 dark:border-emerald-400/40'
+                              : 'bg-amber-500/15 text-amber-800 border-amber-500/30 dark:bg-primary/15 dark:text-primary dark:border-primary/40'
+                          )}
+                        >
+                          {step.done ? <Check size={14} aria-hidden="true" /> : step.stepNumber}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={cn(
+                                'text-sm font-semibold text-text-primary',
+                                step.done && 'line-through text-text-secondary'
+                              )}
+                            >
+                              {step.title}
+                            </span>
+                            <StepIcon
+                              size={15}
+                              className="text-text-tertiary flex-shrink-0"
+                              aria-hidden="true"
+                            />
+                          </div>
+                          <p className="text-xs text-text-secondary mt-1 leading-relaxed">
+                            {step.done ? 'Done' : step.description}
+                          </p>
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+              </Card>
+            ) : (
+              <div
+                className={cn(
+                  'grid gap-3 md:gap-4',
+                  summaryCards.length === 4 ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-1 sm:grid-cols-3'
+                )}
+              >
+                {summaryCards.map((card) => {
+                  const Icon = card.icon
+                  return (
+                    <button
+                      key={card.label}
+                      type="button"
+                      onClick={() => router.push(card.href)}
+                      className="text-left rounded-2xl border border-border-subtle bg-surface p-4 hover:border-border-medium hover:bg-surface-hover transition-colors cursor-pointer min-h-11"
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-3">
+                        <span
+                          className={cn(
+                            'w-9 h-9 rounded-xl inline-flex items-center justify-center',
+                            card.tone
+                          )}
+                        >
+                          <Icon size={18} aria-hidden="true" />
+                        </span>
+                      </div>
+                      <div className="text-2xl font-bold text-text-primary tabular-nums">
+                        {card.value}
+                      </div>
+                      <div className="text-xs font-medium text-text-secondary mt-0.5">
+                        {card.label}
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
           </section>
 
           {/* Assistants Grouped by Job */}

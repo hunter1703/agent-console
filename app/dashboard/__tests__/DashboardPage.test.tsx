@@ -14,6 +14,29 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mockPush }),
 }))
 
+const {
+  mockListSessions,
+  mockListConnections,
+} = vi.hoisted(() => ({
+  mockListSessions: vi.fn().mockResolvedValue({
+    items: [
+      {
+        id: 'sess-today',
+        name: 'Draft Instagram launch',
+        status: 'COMPLETED',
+        messageCount: 4,
+        createdTime: new Date().toISOString(),
+        updatedTime: new Date().toISOString(),
+      },
+    ],
+  }),
+  mockListConnections: vi.fn().mockResolvedValue({ items: [] }),
+}))
+
+vi.mock('@/lib/api/connections', () => ({
+  listConnections: mockListConnections,
+}))
+
 vi.mock('@/lib/api/services', () => ({
   listAgents: vi.fn().mockResolvedValue({
     items: [
@@ -60,18 +83,7 @@ vi.mock('@/lib/api/services', () => ({
       },
     ],
   }),
-  listSessions: vi.fn().mockResolvedValue({
-    items: [
-      {
-        id: 'sess-today',
-        name: 'Draft Instagram launch',
-        status: 'COMPLETED',
-        messageCount: 4,
-        createdTime: new Date().toISOString(),
-        updatedTime: new Date().toISOString(),
-      },
-    ],
-  }),
+  listSessions: mockListSessions,
 }))
 
 const { mockIsLiveMemoryApiEnabled, mockListMemories } = vi.hoisted(() => ({
@@ -130,6 +142,19 @@ describe('DashboardPage (Home)', () => {
     mockPush.mockReset()
     mockIsLiveMemoryApiEnabled.mockReturnValue(false)
     mockListMemories.mockClear()
+    mockListConnections.mockResolvedValue({ items: [] })
+    mockListSessions.mockResolvedValue({
+      items: [
+        {
+          id: 'sess-today',
+          name: 'Draft Instagram launch',
+          status: 'COMPLETED',
+          messageCount: 4,
+          createdTime: new Date().toISOString(),
+          updatedTime: new Date().toISOString(),
+        },
+      ],
+    })
     useInterruptStore.getState().clearInterrupts()
     useAuthStore.setState({
       isAuthenticated: true,
@@ -239,5 +264,35 @@ describe('DashboardPage (Home)', () => {
     expect(screen.getByText('Things learned')).toBeInTheDocument()
     expect(await screen.findByText('Social Writer')).toBeInTheDocument()
     expect(mockListMemories).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the Get started card instead of zero stat cards when the user has no sessions', async () => {
+    mockListSessions.mockResolvedValue({ items: [] })
+    mockListConnections.mockResolvedValue({
+      items: [{ id: 'conn-1', name: 'Gmail' }],
+    })
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <DashboardPage />
+      </QueryClientProvider>
+    )
+
+    const card = await screen.findByTestId('get-started-card')
+    expect(card).toBeInTheDocument()
+    expect(screen.queryByText('Chats handled today')).not.toBeInTheDocument()
+    expect(within(card).getByText('Connect an app')).toHaveClass('line-through')
+    expect(within(card).getByLabelText('Completed')).toBeInTheDocument()
+
+    const user = userEvent.setup()
+    await user.click(within(card).getByRole('button', { name: /Have your first chat/i }))
+    expect(mockPush).toHaveBeenCalledWith('/chat?agent=social-1')
+
+    await user.click(within(card).getByRole('button', { name: /See what your assistant remembers/i }))
+    expect(mockPush).toHaveBeenCalledWith('/memory')
   })
 })
