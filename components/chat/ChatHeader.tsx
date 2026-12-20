@@ -49,7 +49,7 @@ export function ChatHeader({
               onClick={() => router.push('/dashboard')}
               className="text-xs text-text-tertiary hover:text-text-primary min-h-11"
             >
-              ← Dashboard
+              ← Home
             </Button>
           </div>
         </div>

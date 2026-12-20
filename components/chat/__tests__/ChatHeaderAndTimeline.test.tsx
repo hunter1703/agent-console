@@ -23,7 +23,7 @@ describe('ChatHeader and ChatTimeline helpers', () => {
     })
   })
 
-  it('renders agent display name, description, and Dashboard button', async () => {
+  it('renders agent display name, description, and Home button', async () => {
     const user = userEvent.setup()
     render(
       <ChatHeader
@@ -34,7 +34,7 @@ describe('ChatHeader and ChatTimeline helpers', () => {
     expect(screen.getByRole('heading', { name: 'Chat with Marketing Helper' })).toBeInTheDocument()
     expect(screen.getByText('Plans posts')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: /Dashboard/i }))
+    await user.click(screen.getByRole('button', { name: /Home/i }))
     expect(mockPush).toHaveBeenCalledWith('/dashboard')
   })
 

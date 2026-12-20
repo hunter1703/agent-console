@@ -18,7 +18,7 @@ export interface AuthState {
 
 export const useAuthStore = create<AuthState>()(
   devtools(
-    (set) => ({
+    (set, get) => ({
       isAuthenticated: false,
       isChecking: true,
       user: null,
@@ -72,7 +72,9 @@ export const useAuthStore = create<AuthState>()(
         }),
 
       checkAuth: async () => {
-        set({ isChecking: true })
+        if (!get().isAuthenticated) {
+          set({ isChecking: true })
+        }
         try {
           const me = await authApi.me()
           set({

@@ -62,7 +62,7 @@ class RateLimiter {
     
     // Check if limit exceeded
     const allowed = totalRequests < this.config.maxRequests
-    const remaining = Math.max(0, this.config.maxRequests - totalRequests)
+    const remaining = allowed ? Math.max(0, this.config.maxRequests - totalRequests - 1) : 0
     
     // Calculate reset time (end of current window)
     const oldestRequest = keyRequests[0]?.timestamp || now

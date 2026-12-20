@@ -212,4 +212,17 @@ describe('Header, mobile tab bar, and floating controls', () => {
     expect(screen.queryByRole('banner')).not.toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'Mobile navigation' })).not.toBeInTheDocument()
   })
+
+  it('closes the mobile More sheet automatically when pathname changes', async () => {
+    const user = userEvent.setup()
+    mockUsePathname.mockReturnValue('/dashboard')
+
+    const { rerender } = render(<Header />)
+    await user.click(screen.getByRole('button', { name: 'More options' }))
+    expect(screen.getByRole('dialog', { name: 'More navigation and settings' })).toBeInTheDocument()
+
+    mockUsePathname.mockReturnValue('/sessions')
+    rerender(<Header />)
+    expect(screen.queryByRole('dialog', { name: 'More navigation and settings' })).not.toBeInTheDocument()
+  })
 })

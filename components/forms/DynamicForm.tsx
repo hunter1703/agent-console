@@ -161,7 +161,7 @@ export function DynamicForm({
 
   // Compute field states based on conditional rules
   const fieldStates = useMemo(() => {
-    if (!layout || !schema) return {}
+    if (!layout?.fields || !schema) return {}
 
     const states: Record<string, FieldState> = {}
 
@@ -238,7 +238,7 @@ export function DynamicForm({
 
   // Group fields by step and section
   const steps = useMemo(() => {
-    if (!layout) return []
+    if (!layout?.fields) return []
 
     console.log('[DynamicForm] Layout fields:', Object.keys(layout.fields))
     console.log('[DynamicForm] Layout steps:', layout.steps)

@@ -151,6 +151,10 @@ export function Header() {
   const isMoreRouteActive = moreMenuItems.some(item => matchesRoutePrefix(pathname, item.href))
 
   useEffect(() => {
+    setMoreOpen(false)
+  }, [pathname])
+
+  useEffect(() => {
     if (!moreOpen) return
 
     const handleKeyDown = (event: KeyboardEvent) => {

@@ -279,8 +279,8 @@ export function MessageInput({
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         className={cn(
-          'relative flex items-end gap-2',
-          'px-3 py-2.5 md:px-4 md:py-3',
+          'relative flex items-end gap-1.5 sm:gap-2',
+          'px-2.5 py-2 md:px-4 md:py-3',
           'rounded-lg',
           'bg-surface',
           'border border-border-subtle',
@@ -324,7 +324,7 @@ export function MessageInput({
           disabled={isInputDisabled}
           rows={1}
           className={cn(
-            'flex-1 resize-none',
+            'flex-1 min-w-0 resize-none',
             'bg-transparent border-none outline-none',
             'text-sm text-text-primary placeholder:text-text-tertiary',
             'min-h-[40px] max-h-[120px]',
@@ -346,7 +346,7 @@ export function MessageInput({
               value={language}
               onChange={(e) => setLanguage(e.target.value as VoiceLanguageCode)}
               disabled={isInputDisabled || isListening}
-              className="min-h-11 max-w-20 rounded-md bg-transparent px-1.5 text-xs font-medium text-text-secondary hover:text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer disabled:opacity-40"
+              className="min-h-11 max-w-16 sm:max-w-20 rounded-md bg-transparent px-1 text-xs font-medium text-text-secondary hover:text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer disabled:opacity-40"
             >
               {VOICE_LANGUAGES.map((lang) => (
                 <option key={lang.code} value={lang.code}>
