@@ -22,15 +22,21 @@ import {
   MoreHorizontal,
   Plus,
   X,
+  LogOut,
+  Loader2,
 } from 'lucide-react'
 
 import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { springPresets } from '@/lib/constants/animations'
 import { useReducedMotion } from '@/lib/hooks/useReducedMotion'
 import { useTheme } from '@/lib/hooks/useTheme'
+import { useAuthStore } from '@/lib/store/auth'
+import { useChatStore } from '@/lib/store/chat'
+import { useUIStore } from '@/lib/store/ui'
 import { useInterruptStore } from '@/lib/stores/interruptStore'
 import { cn } from '@/lib/utils/cn'
 import { isChatOrSessionRoute, matchesRoutePrefix } from '@/lib/utils/routes'
+import { getUserFirstName } from '@/lib/utils/starterPrompts'
 
 const desktopNavigationItems = [
   {
@@ -125,8 +131,15 @@ export function Header() {
   const router = useRouter()
   const { theme } = useTheme()
   const { prefersReducedMotion } = useReducedMotion()
+  const user = useAuthStore(state => state.user)
+  const logout = useAuthStore(state => state.logout)
+  const addToast = useUIStore(state => state.addToast)
   const pendingApprovalCount = useInterruptStore(state => state.pendingCount)
   const [moreOpen, setMoreOpen] = useState(false)
+  const [isLoggingOut, setIsLoggingOut] = useState(false)
+
+  const displayFirstName = getUserFirstName(user)
+  const userInitial = displayFirstName ? displayFirstName.charAt(0).toUpperCase() : 'U'
 
   const isActive = (href: string) => {
     if (href === '/dashboard') {
@@ -150,14 +163,33 @@ export function Header() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [moreOpen])
 
-  // Hide navigation chrome on immersive chat and single-session views
-  if (isChatOrSessionRoute(pathname)) {
+  // Hide navigation chrome on login, immersive chat, and single-session views
+  if (matchesRoutePrefix(pathname, '/login') || isChatOrSessionRoute(pathname)) {
     return null
   }
 
   const navigateTo = (href: string) => {
     setMoreOpen(false)
     router.push(href)
+  }
+
+  const handleLogout = async () => {
+    if (isLoggingOut) return
+    setIsLoggingOut(true)
+    setMoreOpen(false)
+    try {
+      await logout()
+      useChatStore.getState().clearAllSessions()
+      useInterruptStore.getState().clearInterrupts()
+      addToast({
+        type: 'success',
+        title: 'Signed out',
+        message: 'You have been logged out safely.',
+      })
+      router.replace('/login')
+    } finally {
+      setIsLoggingOut(false)
+    }
   }
 
   const tapScale = prefersReducedMotion ? undefined : { scale: 0.96 }
@@ -168,8 +200,8 @@ export function Header() {
       {/* Desktop Top Header (>= 768px) */}
       <header className="hidden md:block sticky top-0 z-40 border-b border-border-subtle bg-surface/80 backdrop-blur-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-center h-16">
-            <nav className="flex flex-wrap items-center justify-center gap-1" aria-label="Main navigation">
+          <div className="flex items-center justify-between gap-2 h-16">
+            <nav className="flex items-center gap-0.5 lg:gap-1 min-w-0" aria-label="Main navigation">
               {desktopNavigationItems.map((item) => {
                 const Icon = item.icon
                 const active = isActive(item.href)
@@ -185,7 +217,7 @@ export function Header() {
                       navigateTo(item.href)
                     }}
                     className={cn(
-                      'flex items-center gap-2 px-3 lg:px-4 py-2 min-h-11 rounded-md text-sm font-medium transition-colors whitespace-nowrap',
+                      'flex items-center gap-1.5 lg:gap-2 px-2.5 lg:px-3.5 py-2 min-h-11 rounded-md text-[13px] lg:text-sm font-medium transition-colors whitespace-nowrap',
                       active
                         ? 'bg-primary/10 text-primary'
                         : 'text-text-secondary hover:text-text-primary hover:bg-surface-hover'
@@ -207,6 +239,49 @@ export function Header() {
                 )
               })}
             </nav>
+
+            <div className="flex items-center gap-2 flex-shrink-0 pl-2 border-l border-border-subtle">
+              {displayFirstName && (
+                <div
+                  className="hidden xl:flex items-center gap-2 pr-1"
+                  title={typeof user?.email === 'string' ? user.email : displayFirstName}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="w-7 h-7 rounded-full inline-flex items-center justify-center text-xs font-semibold bg-amber-100 text-amber-950 border border-amber-300 dark:bg-amber-400/20 dark:text-amber-100 dark:border-amber-300/40"
+                  >
+                    {userInitial}
+                  </span>
+                  <span className="text-sm font-medium text-text-primary max-w-28 truncate">
+                    {displayFirstName}
+                  </span>
+                </div>
+              )}
+
+              <motion.button
+                type="button"
+                onClick={handleLogout}
+                disabled={isLoggingOut}
+                whileHover={isLoggingOut ? undefined : hoverScale}
+                whileTap={isLoggingOut ? undefined : tapScale}
+                aria-label={isLoggingOut ? 'Signing out' : 'Log out'}
+                className={cn(
+                  'inline-flex items-center gap-2 px-3.5 min-h-11 rounded-full',
+                  'text-[13px] lg:text-sm font-medium whitespace-nowrap',
+                  'border border-border-subtle bg-background/80 text-text-secondary',
+                  'hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-300 hover:border-red-400/40',
+                  'transition-colors cursor-pointer',
+                  'disabled:opacity-60 disabled:cursor-not-allowed'
+                )}
+              >
+                {isLoggingOut ? (
+                  <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <LogOut size={15} aria-hidden="true" />
+                )}
+                <span>{isLoggingOut ? 'Signing out…' : 'Log out'}</span>
+              </motion.button>
+            </div>
           </div>
         </div>
       </header>
@@ -285,6 +360,37 @@ export function Header() {
                   </div>
                 </div>
                 <ThemeToggle />
+              </div>
+
+              <div className="mt-3 pt-3 border-t border-border-subtle">
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  disabled={isLoggingOut}
+                  className={cn(
+                    'flex items-center justify-between gap-3 w-full min-h-11 px-3 py-2.5 rounded-xl',
+                    'border border-red-300/70 dark:border-red-400/30 bg-red-500/10 text-red-700 dark:text-red-300 hover:bg-red-500/15',
+                    'transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed'
+                  )}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    {isLoggingOut ? (
+                      <Loader2 size={18} className="animate-spin flex-shrink-0" aria-hidden="true" />
+                    ) : (
+                      <LogOut size={18} className="flex-shrink-0" aria-hidden="true" />
+                    )}
+                    <div className="text-left min-w-0">
+                      <div className="text-sm font-semibold">
+                        {isLoggingOut ? 'Signing out…' : 'Log out'}
+                      </div>
+                      <div className="text-xs opacity-85 truncate">
+                        {displayFirstName
+                          ? `Signed in as ${displayFirstName}`
+                          : 'Sign out of this device'}
+                      </div>
+                    </div>
+                  </div>
+                </button>
               </div>
             </motion.div>
           </div>

@@ -6,15 +6,17 @@ import React from 'react'
 import { Header } from '../Header'
 import { FloatingDashboardButton } from '../FloatingDashboardButton'
 import { FloatingThemeToggle } from '../FloatingThemeToggle'
+import { useAuthStore } from '@/lib/store/auth'
 import { useInterruptStore } from '@/lib/stores/interruptStore'
 
 const mockUsePathname = vi.fn<() => string>()
 const mockPush = vi.fn()
+const mockReplace = vi.fn()
 const mockToggleTheme = vi.fn()
 
 vi.mock('next/navigation', () => ({
   usePathname: () => mockUsePathname(),
-  useRouter: () => ({ push: mockPush }),
+  useRouter: () => ({ push: mockPush, replace: mockReplace }),
 }))
 
 vi.mock('@/lib/hooks/useTheme', () => ({
@@ -63,8 +65,16 @@ describe('Header, mobile tab bar, and floating controls', () => {
   beforeEach(() => {
     mockUsePathname.mockReset()
     mockPush.mockReset()
+    mockReplace.mockReset()
     mockToggleTheme.mockReset()
     useInterruptStore.getState().clearInterrupts()
+    useAuthStore.setState({
+      isAuthenticated: true,
+      isChecking: false,
+      user: { id: 'u1', displayName: 'Megh Thakkar' },
+      roleIds: ['user'],
+      logout: vi.fn().mockResolvedValue(undefined),
+    })
   })
 
   it('renders desktop header and phone bottom tab bar on /sessions', () => {
@@ -164,5 +174,42 @@ describe('Header, mobile tab bar, and floating controls', () => {
 
     expect(screen.getByTestId('approvals-badge')).toHaveTextContent('1')
     expect(screen.getByTestId('desktop-approvals-badge')).toHaveTextContent('1')
+  })
+
+  it('logs out cleanly from the desktop header button and redirects to /login', async () => {
+    const user = userEvent.setup()
+    const logoutSpy = vi.fn().mockResolvedValue(undefined)
+    useAuthStore.setState({ logout: logoutSpy })
+    mockUsePathname.mockReturnValue('/dashboard')
+
+    render(<Header />)
+
+    const banner = screen.getByRole('banner')
+    await user.click(within(banner).getByRole('button', { name: 'Log out' }))
+
+    expect(logoutSpy).toHaveBeenCalledTimes(1)
+    expect(mockReplace).toHaveBeenCalledWith('/login')
+  })
+
+  it('logs out cleanly from the mobile More sheet and hides Header on /login', async () => {
+    const user = userEvent.setup()
+    const logoutSpy = vi.fn().mockResolvedValue(undefined)
+    useAuthStore.setState({ logout: logoutSpy })
+    mockUsePathname.mockReturnValue('/dashboard')
+
+    const { rerender } = render(<Header />)
+
+    await user.click(screen.getByRole('button', { name: 'More options' }))
+    const dialog = screen.getByRole('dialog', { name: 'More navigation and settings' })
+    expect(within(dialog).getByText('Signed in as Megh')).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: /Log out/i }))
+    expect(logoutSpy).toHaveBeenCalledTimes(1)
+    expect(mockReplace).toHaveBeenCalledWith('/login')
+
+    mockUsePathname.mockReturnValue('/login')
+    rerender(<Header />)
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Mobile navigation' })).not.toBeInTheDocument()
   })
 })

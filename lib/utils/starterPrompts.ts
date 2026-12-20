@@ -15,7 +15,7 @@ export interface StarterPromptSpec {
   prompt: string
 }
 
-function formatFirstNameToken(raw: string): string | null {
+export function formatFirstNameToken(raw: string): string | null {
   const cleaned = raw.trim()
   if (!cleaned) return null
   const withoutDomain = cleaned.includes('@') ? cleaned.split('@')[0] : cleaned
@@ -26,6 +26,14 @@ function formatFirstNameToken(raw: string): string | null {
     return first.charAt(0).toUpperCase() + first.slice(1)
   }
   return first
+}
+
+/**
+ * Returns the formatted first name for a user record, or null if unavailable.
+ */
+export function getUserFirstName(user?: Record<string, unknown> | null): string | null {
+  const raw = resolveUserName(user)
+  return raw ? formatFirstNameToken(raw) : null
 }
 
 /**
