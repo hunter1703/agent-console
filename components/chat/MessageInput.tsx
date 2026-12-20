@@ -287,8 +287,7 @@ export function MessageInput({
           'transition-colors duration-200',
           isFocused && 'border-primary/50',
           isListening && 'border-primary ring-2 ring-primary/20',
-          isDragOver && 'border-primary bg-primary/5',
-          isInputDisabled && 'opacity-60'
+          isDragOver && 'border-primary bg-primary/5'
         )}
       >
         {/* Attach Button */}
@@ -312,7 +311,7 @@ export function MessageInput({
           )}
         </button>
 
-        {/* Textarea */}
+        {/* Textarea (typing remains allowed while an answer is in progress; Enter still guards on isInputDisabled) */}
         <textarea
           ref={textareaRef}
           value={value}
@@ -321,7 +320,6 @@ export function MessageInput({
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
           placeholder={placeholder}
-          disabled={isInputDisabled}
           rows={1}
           className={cn(
             'flex-1 min-w-0 resize-none',
@@ -329,8 +327,7 @@ export function MessageInput({
             'text-sm text-text-primary placeholder:text-text-tertiary',
             'min-h-[40px] max-h-[120px]',
             'py-2 px-1',
-            'leading-relaxed',
-            isInputDisabled && 'cursor-not-allowed'
+            'leading-relaxed'
           )}
           style={{
             minHeight: '40px',
@@ -400,12 +397,14 @@ export function MessageInput({
             type="button"
             onClick={handleSend}
             disabled={!canSend}
+            aria-disabled={!canSend}
+            title={isInputDisabled ? 'Please wait for the current answer' : undefined}
             className={cn(
               'flex-shrink-0 min-w-11 min-h-11 rounded-md',
               'flex items-center justify-center',
               'transition-colors duration-200',
               canSend
-                ? 'bg-primary text-background hover:bg-primary/90 cursor-pointer'
+                ? 'bg-primary text-text-inverse hover:bg-primary-hover cursor-pointer'
                 : 'bg-transparent text-text-tertiary cursor-not-allowed opacity-40'
             )}
             aria-label="Send message"

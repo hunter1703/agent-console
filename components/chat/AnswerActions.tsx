@@ -103,10 +103,12 @@ export function AnswerActions({
   }
 
   const handleMakeShorter = () => {
+    if (followUpDisabled) return
     onFollowUp?.('Please make your last answer shorter and simpler.')
   }
 
   const handleTranslate = (language: TranslateLanguage) => {
+    if (followUpDisabled) return
     setTranslateOpen(false)
     onFollowUp?.(`Please translate your last answer into ${language}.`)
   }
@@ -153,6 +155,8 @@ export function AnswerActions({
             type="button"
             onClick={handleMakeShorter}
             disabled={followUpDisabled}
+            aria-disabled={followUpDisabled || undefined}
+            title={followUpDisabled ? 'Please wait for the current answer' : undefined}
             aria-label="Make shorter"
             className={actionButtonClass}
           >
@@ -163,9 +167,13 @@ export function AnswerActions({
           <div ref={translateContainerRef} className="relative">
             <button
               type="button"
-              onClick={() => setTranslateOpen(prev => !prev)}
+              onClick={() => {
+                if (!followUpDisabled) setTranslateOpen(prev => !prev)
+              }}
               disabled={followUpDisabled}
-              aria-expanded={translateOpen}
+              aria-disabled={followUpDisabled || undefined}
+              title={followUpDisabled ? 'Please wait for the current answer' : undefined}
+              aria-expanded={translateOpen && !followUpDisabled}
               aria-haspopup="menu"
               aria-label="Translate answer"
               className={actionButtonClass}
@@ -174,12 +182,12 @@ export function AnswerActions({
               <span>Translate</span>
               <ChevronDown
                 size={12}
-                className={cn('transition-transform duration-150', translateOpen && 'rotate-180')}
+                className={cn('transition-transform duration-150', translateOpen && !followUpDisabled && 'rotate-180')}
                 aria-hidden="true"
               />
             </button>
 
-            {translateOpen && (
+            {translateOpen && !followUpDisabled && (
               <div
                 role="menu"
                 aria-label="Choose translation language"

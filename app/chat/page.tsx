@@ -41,6 +41,13 @@ function ChatPageContent() {
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const chat = useChatController()
 
+  const normalizedSessionStatus = (chat.activeSession?.status ?? chat.session?.status ?? '').toUpperCase()
+  const isReplyInProgress =
+    chat.isSending ||
+    chat.isStreaming ||
+    normalizedSessionStatus === 'RUNNING' ||
+    normalizedSessionStatus === 'INIT'
+
   if (chat.agentError || chat.sessionError) {
     const friendly = formatFriendlyError(
       chat.agentError || chat.sessionError,
@@ -152,7 +159,7 @@ function ChatPageContent() {
                   onRetryLastMessage={chat.handleRetryLastMessage}
                   onStartNewChat={chat.handleNewChat}
                   onFollowUp={(prompt) => chat.handleSendMessage(prompt)}
-                  actionsDisabled={chat.isSending || chat.isStreaming || chat.isInputDisabled}
+                  actionsDisabled={isReplyInProgress || chat.isInputDisabled}
                   onDismissCorrection={chat.removeCorrectionEvent}
                 />
               ) : undefined
@@ -169,7 +176,7 @@ function ChatPageContent() {
                 onSend={chat.handleSendMessage}
                 onStop={chat.handleStopGeneration}
                 isStreaming={chat.isSending || chat.isStreaming}
-                disabled={chat.isInputDisabled || chat.isSending}
+                disabled={chat.isInputDisabled || isReplyInProgress}
                 placeholder="Ask anything..."
               />
             }

@@ -53,25 +53,28 @@ export function TypingIndicator({ className }: TypingIndicatorProps) {
     <motion.div
       role="status"
       aria-live="polite"
-      aria-label="Agent is typing"
+      aria-label="Thinking"
       variants={shouldAnimate ? containerVariants : undefined}
       animate={shouldAnimate ? 'animate' : undefined}
       className={cn(
-        'inline-flex items-center gap-1',
-        'px-4 py-3 rounded-xl',
+        'inline-flex items-center gap-2',
+        'px-4 py-2.5 rounded-xl',
         'bg-surface border border-border-subtle',
         className
       )}
     >
-      {[0, 0.1, 0.2].map((delay, index) => (
-        <motion.div
-          key={index}
-          custom={delay}
-          variants={shouldAnimate ? dotVariants : undefined}
-          animate={shouldAnimate ? 'animate' : undefined}
-          className="w-1.5 h-1.5 rounded-full bg-text-tertiary"
-        />
-      ))}
+      <span className="inline-flex items-center gap-1" aria-hidden="true">
+        {[0, 0.1, 0.2].map((delay, index) => (
+          <motion.span
+            key={index}
+            custom={delay}
+            variants={shouldAnimate ? dotVariants : undefined}
+            animate={shouldAnimate ? 'animate' : undefined}
+            className="w-1.5 h-1.5 rounded-full bg-text-tertiary inline-block"
+          />
+        ))}
+      </span>
+      <span className="text-xs font-medium text-text-secondary">Thinking…</span>
     </motion.div>
   )
 }

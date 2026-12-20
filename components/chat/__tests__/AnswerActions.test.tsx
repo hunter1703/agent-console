@@ -100,4 +100,33 @@ describe('AnswerActions', () => {
     expect(upButton).toHaveAttribute('aria-pressed', 'false')
     expect(downButton).toHaveAttribute('aria-pressed', 'true')
   })
+
+  it('disables Make shorter and Translate with aria-disabled and wait title when followUpDisabled is true', async () => {
+    const user = userEvent.setup()
+    const onFollowUp = vi.fn()
+
+    render(
+      <AnswerActions
+        messageId="m1"
+        content="Long text"
+        onFollowUp={onFollowUp}
+        followUpDisabled={true}
+      />
+    )
+
+    const shorterBtn = screen.getByRole('button', { name: 'Make shorter' })
+    const translateBtn = screen.getByRole('button', { name: 'Translate answer' })
+
+    expect(shorterBtn).toBeDisabled()
+    expect(shorterBtn).toHaveAttribute('aria-disabled', 'true')
+    expect(shorterBtn).toHaveAttribute('title', 'Please wait for the current answer')
+
+    expect(translateBtn).toBeDisabled()
+    expect(translateBtn).toHaveAttribute('aria-disabled', 'true')
+    expect(translateBtn).toHaveAttribute('title', 'Please wait for the current answer')
+
+    await user.click(shorterBtn)
+    await user.click(translateBtn)
+    expect(onFollowUp).not.toHaveBeenCalled()
+  })
 })

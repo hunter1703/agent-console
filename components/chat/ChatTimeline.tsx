@@ -376,6 +376,16 @@ export function ChatTimeline({
     return null
   }
 
+  const normalizedSessionStatus = (sessionStatus || '').toUpperCase()
+  const isWorkInProgress =
+    isStreaming ||
+    isSending ||
+    normalizedSessionStatus === 'RUNNING' ||
+    normalizedSessionStatus === 'INIT'
+  const hasVisibleStreamingText = Object.values(streamingMessages).some(
+    (msg) => cleanMessageContent(msg.content).trim().length > 0
+  )
+
   const showFailedReply = shouldShowFailedReplyCard({
     sessionStatus,
     connectionStatus,
@@ -396,7 +406,7 @@ export function ChatTimeline({
         scrollContainerRef={scrollContainerRef}
       />
 
-      {isStreaming && Object.keys(streamingMessages).length === 0 && (
+      {isWorkInProgress && !hasVisibleStreamingText && (
         <div className="mt-6" data-testid="typing-indicator">
           <TypingIndicator />
         </div>
