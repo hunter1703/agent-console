@@ -1,8 +1,9 @@
 /**
  * Interrupt API Integration
  *
- * All interrupt responses are sent as a single AG-UI Resume payload to:
- *   POST /v1/session/{sessionId}/resume
+ * All interrupt responses are sent as a single AG-UI Resume payload to the
+ * conversation resume endpoint (with `?sessionId={childSessionId}` when a helper
+ * assistant's child session raised the pause).
  *
  * Resume shape:
  *   {
@@ -27,6 +28,10 @@
  */
 
 import type { InterruptType } from '@/types/interrupt'
+import {
+  conversationResumePath,
+  fetchWithConversationFallback,
+} from './conversationPaths'
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080'
 
@@ -41,15 +46,15 @@ export interface InterruptPayload {
 }
 
 /**
- * POST /v1/session/{sessionId}/resume
- *
- * Builds a Resume payload based on interrupt kind and resolves on 202.
- * Throws on non-2xx.
+ * Resume a paused conversation run after an approval decision or text answer.
+ * Sends `?sessionId={childSessionId}` when the pause belongs to a helper assistant.
+ * Resolves on 2xx (e.g. 202 Accepted); throws on non-2xx.
  */
 export async function submitInterruptResponse(
   sessionId: string,
   interruptId: string,
   payload: InterruptPayload,
+  childSessionId?: string,
 ): Promise<void> {
   const resumePayload: Record<string, unknown> = {}
 
@@ -65,8 +70,16 @@ export async function submitInterruptResponse(
     payload: resumePayload,
   }
 
-  const response = await fetch(
-    `${API_BASE_URL}/v1/session/${sessionId}/resume`,
+  const resolvedChildSessionId =
+    childSessionId && childSessionId !== sessionId ? childSessionId : undefined
+
+  const { response } = await fetchWithConversationFallback(
+    (generation) =>
+      `${API_BASE_URL}${conversationResumePath(
+        sessionId,
+        { childSessionId: resolvedChildSessionId },
+        generation,
+      )}`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -83,3 +96,5 @@ export async function submitInterruptResponse(
   }
   // 2xx → success, widget can be resolved by caller
 }
+
+export const resumeInterrupt = submitInterruptResponse

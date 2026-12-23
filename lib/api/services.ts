@@ -7,6 +7,12 @@
 
 import { apiClient } from './client'
 import type { RequestOptions } from './client'
+import {
+  conversationDeletePath,
+  conversationRollbackPath,
+  conversationUnsendPath,
+  withConversationFallback,
+} from './conversationPaths'
 
 // ============================================================================
 // Types
@@ -316,34 +322,35 @@ export async function getSession(
 }
 
 /**
- * Delete a session
+ * Delete a conversation (falls back to legacy session path on 404).
  */
 export async function deleteSession(
   sessionId: string,
   options?: RequestOptions
 ): Promise<void> {
-  return apiClient.delete<void>(`/v1/session/${sessionId}`, options)
+  return withConversationFallback(
+    (generation) => conversationDeletePath(sessionId, generation),
+    (path) => apiClient.delete<void>(path, options)
+  )
 }
 
 /**
- * Roll back a session to before the given run.
- * POST /v1/session/{sessionId}/rollback?runId={runId}
+ * Roll back a conversation to before the given run (falls back to legacy session path on 404).
  */
 export async function rollbackSession(
   sessionId: string,
   runId: string,
   options?: RequestOptions
 ): Promise<void> {
-  return apiClient.post<void>(
-    `/v1/session/${sessionId}/rollback?runId=${encodeURIComponent(runId)}`,
-    undefined,
-    options
+  return withConversationFallback(
+    (generation) => conversationRollbackPath(sessionId, runId, generation),
+    (path) => apiClient.post<void>(path, undefined, options)
   )
 }
 
 /**
  * Take back a queued message that has not joined a run yet.
- * DELETE /v1/session/{sessionId}/messages/{messageId}
+ * DELETE /v1/conversation/{conversationId}/messages/{messageId}
  *
  * The backend answers 204 when it took the message back, and 409 when the message has already
  * joined a run (or is unknown), which the caller should surface as "too late to unsend".
@@ -353,9 +360,9 @@ export async function unsendMessage(
   messageId: string,
   options?: RequestOptions
 ): Promise<void> {
-  return apiClient.delete<void>(
-    `/v1/session/${sessionId}/messages/${messageId}`,
-    options
+  return withConversationFallback(
+    (generation) => conversationUnsendPath(sessionId, messageId, generation),
+    (path) => apiClient.delete<void>(path, options)
   )
 }
 

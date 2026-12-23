@@ -41,6 +41,16 @@ function InterruptRequestCardComponent({
   const isPending = interrupt.status === 'pending'
   const isResolved = interrupt.status === 'resolved'
   const friendlyCopy = formatFriendlyApprovalQuestion(interrupt.question, linkedToolName)
+  const childSessionId =
+    interrupt.childSessionId ||
+    (interrupt.sessionId && sessionId && interrupt.sessionId !== sessionId
+      ? interrupt.sessionId
+      : undefined)
+
+  const sendInterruptResponse = (payload: Parameters<typeof submitInterruptResponse>[2]) =>
+    childSessionId
+      ? submitInterruptResponse(sessionId!, interrupt.id, payload, childSessionId)
+      : submitInterruptResponse(sessionId!, interrupt.id, payload)
 
   // ── Approve (DECISION) ──────────────────────────────────────────────
   const handleApprove = async () => {
@@ -51,7 +61,7 @@ function InterruptRequestCardComponent({
     setIsSubmitting(true)
     setError(null)
     try {
-      await submitInterruptResponse(sessionId, interrupt.id, {
+      await sendInterruptResponse({
         kind: 'DECISION',
         approved: true,
       })
@@ -72,7 +82,7 @@ function InterruptRequestCardComponent({
     setIsSubmitting(true)
     setError(null)
     try {
-      await submitInterruptResponse(sessionId, interrupt.id, {
+      await sendInterruptResponse({
         kind: 'DECISION',
         approved: false,
       })
@@ -99,7 +109,7 @@ function InterruptRequestCardComponent({
     setIsSubmitting(true)
     setError(null)
     try {
-      await submitInterruptResponse(sessionId, interrupt.id, {
+      await sendInterruptResponse({
         kind: 'DECISION',
         approved: false,
       })
@@ -123,7 +133,7 @@ function InterruptRequestCardComponent({
     setIsSubmitting(true)
     setError(null)
     try {
-      await submitInterruptResponse(sessionId, interrupt.id, {
+      await sendInterruptResponse({
         kind: interrupt.type,
         answer,
       })

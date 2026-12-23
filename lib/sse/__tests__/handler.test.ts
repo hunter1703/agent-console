@@ -2,8 +2,8 @@
  * Regression tests derived from a real multi-turn conversation captured against the
  * story_agent example. Two backend quirks matter here:
  *
- * 1. The invoke stream (POST /v1/agent/{id}/invoke) and the GET session replay stream
- *    (/v1/session/{id}/stream) mint different raw ids for the exact same logical message —
+ * 1. The invoke stream (POST /v1/agent/{id}/invoke) and the GET conversation replay stream
+ *    (/v1/conversation/{id}/stream) mint different raw ids for the exact same logical message —
  *    e.g. `msg-8085d177-8547cc9d-1` on invoke vs `msg-8085d177-8547cc9d-2` on replay — because
  *    each endpoint numbers its trailing counter independently. See lib/sse/id.ts.
  * 2. A GET-stream reconnect always replays the full historical event log from the start,

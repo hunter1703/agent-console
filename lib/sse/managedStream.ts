@@ -1,5 +1,5 @@
 /**
- * Reconnecting wrapper around GET /v1/session/{sessionId}/stream.
+ * Reconnecting wrapper around the conversation event stream (via conversationPaths).
  *
  * Built on fetch + ReadableStream (via createAGUIStream) rather than native EventSource so a
  * failed stream-open carries its real HTTP status. EventSource has no such visibility — every
@@ -17,6 +17,11 @@
  * all — pass a check like "is this session still marked isStreaming" so a session with nothing
  * left to say doesn't get retried forever.
  */
+
+import {
+  conversationStreamPath,
+  fetchWithConversationFallback,
+} from '@/lib/api/conversationPaths'
 
 export interface SessionStreamHandle {
   readonly url: string
@@ -57,7 +62,7 @@ export function openManagedSessionStream(
 ): SessionStreamHandle {
   const maxAttempts = options.maxAttempts ?? 5
   const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080'
-  const url = `${baseUrl}/v1/session/${sessionId}/stream${options.liveOnly ? '?liveOnly=true' : ''}`
+  let currentUrl = `${baseUrl}${conversationStreamPath(sessionId, { liveOnly: options.liveOnly })}`
 
   let closed = false
   let attempt = 0
@@ -85,7 +90,12 @@ export function openManagedSessionStream(
 
     void (async () => {
       try {
-        const response = await fetch(url, { signal: controller.signal, credentials: 'include' })
+        const { response, url } = await fetchWithConversationFallback(
+          (generation) =>
+            `${baseUrl}${conversationStreamPath(sessionId, { liveOnly: options.liveOnly }, generation)}`,
+          { signal: controller.signal, credentials: 'include' }
+        )
+        currentUrl = url
         if (closed) return
 
         if (!response.ok || !response.body) {
@@ -124,7 +134,7 @@ export function openManagedSessionStream(
 
   return {
     get url() {
-      return url
+      return currentUrl
     },
     get readyState() {
       return readyState

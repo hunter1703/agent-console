@@ -14,7 +14,7 @@ interface UseSessionStreamResult {
 }
 
 /**
- * Owns the GET /v1/session/{id}/stream lifecycle for the chat page: opens a reconnecting
+ * Owns the GET /v1/conversation/{id}/stream lifecycle for the chat page: opens a reconnecting
  * stream whenever the URL resolves to a session that isn't already the active one, and
  * tears the connection down when navigating away from any session entirely.
  *

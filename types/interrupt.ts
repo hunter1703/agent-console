@@ -16,6 +16,8 @@ export interface InterruptOption {
 export interface InterruptRequest {
   id: string
   sessionId: string
+  /** Set when a helper assistant in a child session raised this pause. */
+  childSessionId?: string
   type: InterruptType
   question: string
   status: InterruptStatus

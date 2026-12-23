@@ -4,7 +4,7 @@
  * The backend mints ids like `msg-<runFrag>-<hash>-<n>` / `step-<runFrag>-<hash>-<n>` /
  * `toolresult-<runFrag>-<hash>-<n>`, where `<n>` is a per-endpoint running counter:
  * the invoke stream (POST /v1/agent/{id}/invoke) numbers events relative to that single
- * request, while the session replay stream (GET /v1/session/{id}/stream) numbers the same
+ * request, while the conversation replay stream (GET /v1/conversation/{id}/stream) numbers the same
  * logical event relative to the whole session's history. The same message therefore shows
  * up as e.g. `msg-ba21e90d-d1099cf6-1` on the invoke stream and `msg-ba21e90d-d1099cf6-3`
  * on a replay — identical content, unstable id.

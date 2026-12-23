@@ -625,9 +625,19 @@ export class AGUIEventHandler {
       // The run stays open while the backend waits for the answer, so no RUN_FINISHED turns the
       // streaming indicator off here: it is the user's turn.
       chatStore.updateSession(sessionId, { isStreaming: false })
+      const candidateInterruptSessionId =
+        (event.value as { sessionId?: string }).sessionId ??
+        (event.rawEvent as { sessionId?: string } | undefined)?.sessionId ??
+        (typeof event.threadId === 'string' ? event.threadId : undefined)
+      const childSessionId =
+        candidateInterruptSessionId && candidateInterruptSessionId !== sessionId
+          ? candidateInterruptSessionId
+          : undefined
+
       interruptStore.addInterrupt({
         id: event.value.interruptId,
         sessionId,
+        childSessionId,
         // A question carries choices or accepts typed text; an approval carries neither.
         type: event.value.options?.length || event.value.allowCustomAnswer ? 'TEXT' : 'DECISION',
         question: event.value.question,
