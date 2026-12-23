@@ -11,6 +11,7 @@ import {
   conversationDeletePath,
   conversationRollbackPath,
   conversationUnsendPath,
+  withConversationAssetFallback,
   withConversationFallback,
 } from './conversationPaths'
 
@@ -294,30 +295,36 @@ export async function cancelAgentSchedule(
 // ============================================================================
 
 /**
- * List all sessions with pagination
+ * List all conversations/sessions with pagination.
+ * Uses assetType `'Conversation'` and falls back once to `'AgentSession'` on 400/404.
  */
 export async function listSessions(
   query?: Query,
   options?: RequestOptions
 ): Promise<PaginatedResult<Session>> {
   const request: AssetRequest = { query }
-  return apiClient.post<PaginatedResult<Session>>(
-    '/v1/catalog/list',
-    { assetType: 'AgentSession', ...request },
-    options
+  return withConversationAssetFallback((assetType) =>
+    apiClient.post<PaginatedResult<Session>>(
+      '/v1/catalog/list',
+      { assetType, ...request },
+      options
+    )
   )
 }
 
 /**
- * Get session by ID
+ * Get conversation/session by ID.
+ * Uses `'Conversation'` and falls back once to `'AgentSession'` on 400/404.
  */
 export async function getSession(
   sessionId: string,
   options?: RequestOptions
 ): Promise<Session> {
-  return apiClient.get<Session>(
-    `/v1/catalog/AgentSession/${sessionId}`,
-    options
+  return withConversationAssetFallback((assetType) =>
+    apiClient.get<Session>(
+      `/v1/catalog/${assetType}/${sessionId}`,
+      options
+    )
   )
 }
 

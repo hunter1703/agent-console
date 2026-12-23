@@ -10,8 +10,10 @@
 import { APIError } from './client'
 
 export type ConversationApiGeneration = 'conversation' | 'session'
+export type ConversationAssetType = 'Conversation' | 'AgentSession'
 
 let apiGeneration: ConversationApiGeneration = 'conversation'
+let catalogAssetType: ConversationAssetType = 'Conversation'
 let stopEndpointSupported = true
 
 export function getConversationApiGeneration(): ConversationApiGeneration {
@@ -20,6 +22,14 @@ export function getConversationApiGeneration(): ConversationApiGeneration {
 
 export function setConversationApiGeneration(gen: ConversationApiGeneration): void {
   apiGeneration = gen
+}
+
+export function getConversationAssetType(): ConversationAssetType {
+  return catalogAssetType
+}
+
+export function setConversationAssetType(assetType: ConversationAssetType): void {
+  catalogAssetType = assetType
 }
 
 export function isConversationStopSupported(): boolean {
@@ -32,6 +42,7 @@ export function markConversationStopUnsupported(): void {
 
 export function resetConversationApiGeneration(): void {
   apiGeneration = 'conversation'
+  catalogAssetType = 'Conversation'
   stopEndpointSupported = true
 }
 
@@ -87,12 +98,50 @@ export function conversationStopPath(id: string): string {
   return `/v1/conversation/${encodeURIComponent(id)}/stop`
 }
 
-function isNotFoundError(err: unknown): boolean {
-  if (err instanceof APIError) return err.status === 404
+function getErrorStatus(err: unknown): number | undefined {
+  if (err instanceof APIError) return err.status
   if (typeof err === 'object' && err !== null && 'status' in err) {
-    return (err as { status?: unknown }).status === 404
+    const status = (err as { status?: unknown }).status
+    return typeof status === 'number' ? status : undefined
   }
-  return false
+  return undefined
+}
+
+function isNotFoundError(err: unknown): boolean {
+  return getErrorStatus(err) === 404
+}
+
+function isUnknownAssetTypeError(err: unknown): boolean {
+  const status = getErrorStatus(err)
+  return status === 400 || status === 404
+}
+
+/**
+ * Runs a catalog request (`list`/`get`) targeting `'Conversation'` first and falling back
+ * once to `'AgentSession'` on HTTP 400/404 when running against the legacy backend.
+ */
+export async function withConversationAssetFallback<T>(
+  execute: (assetType: ConversationAssetType) => Promise<T>
+): Promise<T> {
+  const initialAssetType = catalogAssetType
+  try {
+    return await execute(initialAssetType)
+  } catch (err) {
+    if (initialAssetType !== 'Conversation' || !isUnknownAssetTypeError(err)) {
+      throw err
+    }
+
+    try {
+      const result = await execute('AgentSession')
+      catalogAssetType = 'AgentSession'
+      return result
+    } catch (fallbackErr) {
+      if (!isUnknownAssetTypeError(fallbackErr)) {
+        catalogAssetType = 'AgentSession'
+      }
+      throw fallbackErr
+    }
+  }
 }
 
 /**

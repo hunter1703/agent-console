@@ -12,6 +12,7 @@ import { InterruptRequestCard } from '@/components/chat/InterruptRequestCard'
 import { ENABLE_APPROVALS_API, listPendingApprovals, type PendingApprovalItem } from '@/lib/api/approvals'
 import { listAgents, listSessions } from '@/lib/api/services'
 import { queryKeys } from '@/lib/query/client'
+import { displayConversationName } from '@/lib/utils/displayConversationName'
 import { useToasts, useUIStore } from '@/lib/store/ui'
 import { useInterruptStore } from '@/lib/stores/interruptStore'
 
@@ -50,7 +51,7 @@ export default function ApprovalsPage() {
   const sessionNameById = useMemo(() => {
     const map = new Map<string, string>()
     for (const s of sessionsData?.items || []) {
-      map.set(s.id, s.name)
+      map.set(s.id, displayConversationName(s.name))
     }
     return map
   }, [sessionsData])

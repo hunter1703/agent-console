@@ -32,6 +32,7 @@ import { springPresets } from '@/lib/constants/animations'
 import { formatRelativeTime } from '@/lib/utils/formatDate'
 import { getAgentColor } from '@/lib/utils/agentColor'
 import { displayAgentName } from '@/lib/utils/displayAgentName'
+import { displayConversationName } from '@/lib/utils/displayConversationName'
 import { getSessionCountLabel } from '@/lib/utils/sessions'
 import { cn } from '@/lib/utils'
 
@@ -172,10 +173,15 @@ export default function SessionsPage() {
     return rawName ? displayAgentName(rawName, 'Assistant') : 'Assistant'
   }
   
-  // Filter sessions by search query
-  const filteredSessions = sessions.filter(session =>
-    session.name.toLowerCase().includes(searchQuery.toLowerCase())
-  )
+  // Filter sessions by search query (matches both raw and friendly display titles)
+  const normalizedQuery = searchQuery.trim().toLowerCase()
+  const filteredSessions = normalizedQuery
+    ? sessions.filter((session) => {
+        const raw = (session.name || '').toLowerCase()
+        const friendly = displayConversationName(session.name).toLowerCase()
+        return raw.includes(normalizedQuery) || friendly.includes(normalizedQuery)
+      })
+    : sessions
 
   const countLabel = getSessionCountLabel({
     isLoading,
@@ -189,13 +195,15 @@ export default function SessionsPage() {
   const getSessionAgentColor = (agentId?: string) =>
     getAgentColor(getAgentName(agentId) || agentId)
 
-  // Group sessions by parent-child relationships
+  // Group sessions by parent-child relationships (when parentSessionId is absent on new
+  // Conversation records, or a child's parent is filtered out, show every item top-level).
+  const visibleSessionIds = new Set(filteredSessions.map((s) => s.id))
   const groupedSessions = filteredSessions.reduce((acc, session) => {
-    if (!session.parentSessionId) {
-      // This is a parent session
+    const parentInList = session.parentSessionId && visibleSessionIds.has(session.parentSessionId)
+    if (!parentInList) {
       acc.push({
         parent: session,
-        children: filteredSessions.filter(s => s.parentSessionId === session.id)
+        children: filteredSessions.filter((s) => s.parentSessionId === session.id),
       })
     }
     return acc
@@ -497,7 +505,9 @@ function SessionTableGroup({
               )}
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="font-medium text-text-primary truncate">{parent.name}</span>
+                  <span className="font-medium text-text-primary truncate">
+                    {displayConversationName(parent.name)}
+                  </span>
                   <span className="text-xs text-text-tertiary whitespace-nowrap">
                     • {formatRelativeTime(parent.updatedTime ? new Date(parent.updatedTime) : new Date())}
                   </span>
@@ -557,7 +567,9 @@ function SessionTableGroup({
               <div className="flex items-center gap-3 flex-1 min-w-0 pl-8">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="font-medium text-text-primary truncate">{child.name}</span>
+                    <span className="font-medium text-text-primary truncate">
+                      {displayConversationName(child.name)}
+                    </span>
                     <span className="text-xs text-text-tertiary whitespace-nowrap">
                       • {formatRelativeTime(child.updatedTime ? new Date(child.updatedTime) : new Date())}
                     </span>

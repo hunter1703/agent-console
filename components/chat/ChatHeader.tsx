@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/common/Button'
 import { TokenUsageBadge } from '@/components/chat/TokenUsageBadge'
 import { getAgentDisplayName } from '@/lib/hooks/useAgentInfo'
+import { displayConversationName } from '@/lib/utils/displayConversationName'
 import type { Agent, Session } from '@/lib/api/types'
 import type { TokenUsagePayload } from '@/lib/sse/events'
 
@@ -31,7 +32,7 @@ export function ChatHeader({
               {displayAgent
                 ? `Chat with ${getAgentDisplayName(displayAgent)}`
                 : session
-                  ? session.name
+                  ? displayConversationName(session.name)
                   : 'Chat'}
             </h1>
             {displayAgent?.description && (

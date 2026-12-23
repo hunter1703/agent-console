@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { APIError } from '../client'
+import { APIError, apiClient } from '../client'
 import { resumeInterrupt } from '../interrupts'
+import { getSession, listSessions } from '../services'
 import { openManagedSessionStream } from '@/lib/sse/managedStream'
 import {
   conversationDeletePath,
@@ -11,6 +12,7 @@ import {
   conversationUnsendPath,
   fetchWithConversationFallback,
   getConversationApiGeneration,
+  getConversationAssetType,
   resetConversationApiGeneration,
   withConversationFallback,
 } from '../conversationPaths'
@@ -191,5 +193,26 @@ describe('conversationPaths (S1)', () => {
     expect(fetchMock.mock.calls[0]?.[0]).toBe('http://localhost:8080/v1/conversation/c1/stream')
     expect(fetchMock.mock.calls[1]?.[0]).toBe('http://localhost:8080/v1/session/c1/stream')
     expect(getConversationApiGeneration()).toBe('session')
+  })
+
+  it('listSessions and getSession target Conversation and fall back to AgentSession on 400 or 404', async () => {
+    const postSpy = vi
+      .spyOn(apiClient, 'post')
+      .mockRejectedValueOnce(new APIError('Unknown assetType', 400))
+      .mockResolvedValueOnce({ items: [], totalCount: 0, pageSize: 20, pageNumber: 0, hasMore: false })
+
+    const getSpy = vi
+      .spyOn(apiClient, 'get')
+      .mockResolvedValueOnce({ id: 'c1', name: 'Chat 1', agentId: 'a1' })
+
+    await listSessions()
+
+    expect(postSpy).toHaveBeenCalledTimes(2)
+    expect(postSpy.mock.calls[0]?.[1]).toMatchObject({ assetType: 'Conversation' })
+    expect(postSpy.mock.calls[1]?.[1]).toMatchObject({ assetType: 'AgentSession' })
+    expect(getConversationAssetType()).toBe('AgentSession')
+
+    await getSession('c1')
+    expect(getSpy).toHaveBeenCalledWith('/v1/catalog/AgentSession/c1', undefined)
   })
 })

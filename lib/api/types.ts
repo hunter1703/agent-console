@@ -110,15 +110,26 @@ export interface ContextStrategy {
 }
 
 // ============================================================================
-// Session Types
+// Conversation & Session Types
 // ============================================================================
+
+/** New backend Conversation asset shape (no status or parentSessionId). */
+export interface Conversation {
+  id: string
+  name: string
+  agentId: string
+  createdTime?: string | number
+  updatedTime?: string | number
+}
 
 export interface Session extends NamedEntity {
   sessionId: string
   agentId: string
   agentName?: string
   agentAvatar?: string
-  status: SessionStatus
+  /** Legacy backend field (absent on new Conversation records). */
+  status?: SessionStatus
+  /** Legacy backend field (absent on new Conversation records). */
   parentSessionId?: string
   childSessionIds?: string[]
   rootSessionId?: string

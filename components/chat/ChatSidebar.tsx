@@ -8,6 +8,7 @@ import type { Agent, PaginatedResult, Session } from '@/lib/api/services'
 import { useAuthStore } from '@/lib/store/auth'
 import { useChatStore } from '@/lib/store/chat'
 import { displayAgentName } from '@/lib/utils/displayAgentName'
+import { displayConversationName } from '@/lib/utils/displayConversationName'
 import { filterVisibleAgents } from '@/lib/utils/homeDashboard'
 import { isAdminUser } from '@/lib/utils/roles'
 
@@ -86,7 +87,7 @@ export function ChatSidebar({
           sessions={(sessionsData?.items || []).map((s) => {
             const sessionAgent = (agentsData?.items || []).find((a) => a.id === s.agentId)
             const extra = s as Session & { agentName?: string; lastMessage?: string }
-            const sessionTitle = s.name || 'Untitled Session'
+            const sessionTitle = displayConversationName(s.name)
             const candidateLastMessage = extra.lastMessage?.trim()
             return {
               id: s.id,
@@ -94,7 +95,9 @@ export function ChatSidebar({
               agentName: displayAgentName(sessionAgent?.name || extra.agentName, 'Assistant'),
               agentId: s.agentId,
               lastMessage:
-                candidateLastMessage && candidateLastMessage !== sessionTitle.trim()
+                candidateLastMessage &&
+                candidateLastMessage !== (s.name || '').trim() &&
+                candidateLastMessage !== sessionTitle
                   ? candidateLastMessage
                   : undefined,
               lastActivity: new Date(s.updatedTime || s.createdTime || Date.now()),
