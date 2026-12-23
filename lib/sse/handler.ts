@@ -229,6 +229,9 @@ export class AGUIEventHandler {
         agentId: runAgentId,
         messages: [],
         isStreaming: runAgentId !== 'user',
+        lastRunFailed: false,
+        lastRunError: undefined,
+        userStoppedRun: false,
         connectionStatus: 'connected',
         lastActivity: new Date().toISOString(),
         toolCalls: {},
@@ -239,6 +242,11 @@ export class AGUIEventHandler {
       } as any)
     } else {
       const updates: any = { connectionStatus: 'connected' }
+      if (!event.parentRunId) {
+        updates.lastRunFailed = false
+        updates.lastRunError = undefined
+        updates.userStoppedRun = false
+      }
       if (runAgentId !== 'user') updates.isStreaming = true
       chatStore.updateSession(sessionId, updates)
     }
@@ -276,30 +284,18 @@ export class AGUIEventHandler {
     }
 
     const chatStore = this.getChatStore()
-    const errorMessage = event.message || 'An error occurred'
-
-    // Add error message as a special assistant message
     const now = new Date().toISOString()
-    const errorMessageId = `error-${Date.now()}`
+    const existing = chatStore.sessions[sessionId]
+    const rawMessage = typeof event.message === 'string' && event.message.trim()
+      ? event.message.trim()
+      : undefined
 
-    chatStore.addMessage(sessionId, {
-      id: errorMessageId,
-      messageId: errorMessageId,
-      sessionId,
-      role: 'assistant',
-      content: `❌ **Error**: ${errorMessage}`,
-      createdTime: now,
-      updatedTime: now,
-    } as any)
-
-    // RUN_ERROR is a business-level failure reported by the agent (e.g. "tool not found") —
-    // the SSE transport itself is fine and the stream typically ends normally right after.
-    // connectionStatus is reserved for actual transport health (see managedStream.ts's
-    // onStatusChange), so it's deliberately left untouched here — otherwise every agent-level
-    // error would trigger the "Connection lost, reconnect to keep watching" banner even though
-    // nothing is wrong with the connection.
+    // Clear streaming buffers cleanly and record root run failure (unless stopped by the user).
+    // Raw backend message is stored separately so FailedReplyCard can show it to admins only.
     chatStore.updateSession(sessionId, {
       isStreaming: false,
+      lastRunFailed: existing?.userStoppedRun ? false : true,
+      lastRunError: rawMessage,
       lastActivity: now,
     })
   }

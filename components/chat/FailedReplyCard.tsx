@@ -2,22 +2,29 @@
 
 import { AlertTriangle, RotateCcw } from 'lucide-react'
 import type { Message as ApiMessage } from '@/lib/api/types'
+import { useAuthStore } from '@/lib/store/auth'
 import type { StreamingMessage, TimelineItem } from '@/lib/store/chat'
 import { cleanMessageContent } from '@/lib/utils'
 import { cn } from '@/lib/utils/cn'
+import { isAdminUser } from '@/lib/utils/roles'
 
 export interface FailedReplyCardProps {
   onRetry: () => void
   onStartNewChat?: () => void
+  errorMessage?: string
   isRetrying?: boolean
   className?: string
 }
 
 /**
  * Determines whether the chat timeline ended without an assistant reply due to
- * a failed session or exhausted stream connection.
+ * a root RUN_ERROR, a closed/errored stream with no reply (when not paused for approval),
+ * or a legacy FAILED/ERROR session status.
  */
 export function shouldShowFailedReplyCard({
+  lastRunFailed,
+  userStoppedRun,
+  hasPendingInterrupt = false,
   sessionStatus,
   connectionStatus,
   isStreaming,
@@ -26,6 +33,9 @@ export function shouldShowFailedReplyCard({
   messageById,
   streamingMessages,
 }: {
+  lastRunFailed?: boolean
+  userStoppedRun?: boolean
+  hasPendingInterrupt?: boolean
   sessionStatus?: string
   connectionStatus?: string
   isStreaming: boolean
@@ -34,7 +44,12 @@ export function shouldShowFailedReplyCard({
   messageById: Map<string, ApiMessage>
   streamingMessages: Record<string, StreamingMessage>
 }): boolean {
-  if (isStreaming || isSending) return false
+  if (isStreaming || isSending || userStoppedRun || hasPendingInterrupt) return false
+
+  const normalizedStatus = (sessionStatus || '').toUpperCase()
+  if (normalizedStatus === 'RUNNING' || normalizedStatus === 'INIT') {
+    return false
+  }
 
   let lastUserIndex = -1
   for (let i = timeline.length - 1; i >= 0; i--) {
@@ -59,14 +74,24 @@ export function shouldShowFailedReplyCard({
       return hasText || hasAttachments
     })
 
-  const normalizedStatus = (sessionStatus || '').toUpperCase()
-  const sessionFailed = normalizedStatus === 'FAILED' || normalizedStatus === 'ERROR'
+  if (lastRunFailed && !hasAgentReplyAfterLastUser) {
+    return true
+  }
 
+  const sessionFailed = normalizedStatus === 'FAILED' || normalizedStatus === 'ERROR'
   if (sessionFailed && lastUserIndex !== -1 && !hasAgentReplyAfterLastUser) {
     return true
   }
 
-  if (connectionStatus === 'error' && !isStreaming) {
+  if (connectionStatus === 'error' && !hasAgentReplyAfterLastUser) {
+    return true
+  }
+
+  if (
+    connectionStatus === 'disconnected' &&
+    lastUserIndex !== -1 &&
+    !hasAgentReplyAfterLastUser
+  ) {
     return true
   }
 
@@ -76,9 +101,14 @@ export function shouldShowFailedReplyCard({
 export function FailedReplyCard({
   onRetry,
   onStartNewChat,
+  errorMessage,
   isRetrying = false,
   className,
 }: FailedReplyCardProps) {
+  const user = useAuthStore((state) => state.user)
+  const roleIds = useAuthStore((state) => state.roleIds)
+  const isAdmin = isAdminUser(roleIds, user)
+
   return (
     <div
       role="alert"
@@ -105,6 +135,14 @@ export function FailedReplyCard({
             <p className="mt-0.5 text-sm text-amber-900/90 dark:text-amber-200/90">
               This sometimes happens when the assistant is busy. Your message is saved.
             </p>
+            {isAdmin && errorMessage?.trim() && (
+              <p
+                data-testid="failed-reply-admin-error"
+                className="mt-1.5 text-xs text-text-tertiary break-words"
+              >
+                {errorMessage.trim()}
+              </p>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-3 pt-1">

@@ -148,6 +148,9 @@ function ChatPageContent() {
                   queuedMessageIds={chat.queuedMessageIds}
                   isStreaming={chat.isStreaming}
                   isSending={chat.isSending}
+                  lastRunFailed={chat.activeSession?.lastRunFailed}
+                  lastRunError={chat.activeSession?.lastRunError}
+                  userStoppedRun={chat.activeSession?.userStoppedRun}
                   sessionStatus={chat.activeSession?.status ?? chat.session?.status}
                   connectionStatus={chat.activeSession?.connectionStatus}
                   activeSessionId={chat.activeSession?.sessionId}

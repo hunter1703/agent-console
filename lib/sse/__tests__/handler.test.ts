@@ -267,7 +267,7 @@ describe('AGUIEventHandler replay safety', () => {
     expect(session.messages.some((m) => String(m.content).includes('Error in story_characters_builder'))).toBe(true)
   })
 
-  it('still ends the session when the RUN_ERROR is for its own run', () => {
+  it('still ends the session when the RUN_ERROR is for its own run and clears lastRunFailed on next RUN_STARTED', () => {
     const handler = new AGUIEventHandler()
     send(handler, sessionId, { type: 'RUN_STARTED', runId: 'e-parent', threadId: sessionId, rawEvent: { author: 'story_editor' } })
     send(handler, sessionId, {
@@ -278,7 +278,15 @@ describe('AGUIEventHandler replay safety', () => {
 
     const session = useChatStore.getState().sessions[sessionId]
     expect(session.isStreaming).toBe(false)
-    expect(session.messages.some((m) => String(m.content).includes('Daily token quota exceeded'))).toBe(true)
+    expect(session.lastRunFailed).toBe(true)
+    expect(session.lastRunError).toBe('Daily token quota exceeded')
+    expect(session.messages.some((m) => String(m.content).includes('Daily token quota exceeded'))).toBe(false)
+
+    // Next RUN_STARTED clears the failure state
+    send(handler, sessionId, { type: 'RUN_STARTED', runId: 'e-parent-2', threadId: sessionId, rawEvent: { author: 'story_editor' } })
+    const restarted = useChatStore.getState().sessions[sessionId]
+    expect(restarted.lastRunFailed).toBe(false)
+    expect(restarted.lastRunError).toBeUndefined()
   })
 
   it('stops the streaming indicator when the run waits for a question to the user', () => {

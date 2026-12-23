@@ -151,4 +151,69 @@ describe('FailedReplyCard and failed session handling (A1)', () => {
     render(<FailedReplyCard onRetry={vi.fn()} />)
     expect(screen.getByRole('alert')).toHaveTextContent("Sorry, I couldn't finish that answer.")
   })
+
+  it('uses lastRunFailed without session.status and shows backend error to admins only (S3)', () => {
+    const timeline: TimelineItem[] = [{ type: 'message', id: 'u1', role: 'user' }]
+    const messageById = new Map<string, ApiMessage>([
+      [
+        'u1',
+        {
+          id: 'u1',
+          messageId: 'u1',
+          sessionId: 'conv-1',
+          role: 'user',
+          content: 'Check inventory',
+          createdTime: '2026-12-23T10:00:00Z',
+          updatedTime: '2026-12-23T10:00:00Z',
+        },
+      ],
+    ])
+
+    // Shop owner (non-admin) sees card when lastRunFailed=true, without raw error
+    const { rerender } = render(
+      <FailedReplyCard onRetry={vi.fn()} errorMessage="Upstream timeout 504" />
+    )
+    expect(screen.queryByTestId('failed-reply-admin-error')).not.toBeInTheDocument()
+
+    // Admin sees muted error line
+    useAuthStore.setState({ roleIds: ['admin'] })
+    rerender(<FailedReplyCard onRetry={vi.fn()} errorMessage="Upstream timeout 504" />)
+    expect(screen.getByTestId('failed-reply-admin-error')).toHaveTextContent('Upstream timeout 504')
+
+    // lastRunFailed shows card; paused interrupt suppresses it
+    expect(
+      shouldShowFailedReplyCard({
+        lastRunFailed: true,
+        connectionStatus: 'connected',
+        isStreaming: false,
+        timeline,
+        messageById,
+        streamingMessages: {},
+      })
+    ).toBe(true)
+
+    expect(
+      shouldShowFailedReplyCard({
+        lastRunFailed: true,
+        hasPendingInterrupt: true,
+        connectionStatus: 'disconnected',
+        isStreaming: false,
+        timeline,
+        messageById,
+        streamingMessages: {},
+      })
+    ).toBe(false)
+
+    // Closed stream with no assistant reply shows card when not paused
+    expect(
+      shouldShowFailedReplyCard({
+        lastRunFailed: false,
+        connectionStatus: 'disconnected',
+        isStreaming: false,
+        timeline,
+        messageById,
+        streamingMessages: {},
+      })
+    ).toBe(true)
+  })
 })

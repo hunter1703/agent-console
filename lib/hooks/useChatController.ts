@@ -284,6 +284,11 @@ export function useChatController() {
             : undefined,
         }
 
+        chatStore.updateSession(targetSessionId, {
+          lastRunFailed: false,
+          lastRunError: undefined,
+          userStoppedRun: false,
+        })
         chatStore.addMessage(targetSessionId, userMessage)
         chatStore.addTimelineItem(targetSessionId, { type: 'message', id: tempMessageId, role: 'user' })
         setInputValue('')

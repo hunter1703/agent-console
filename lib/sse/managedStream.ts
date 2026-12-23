@@ -73,7 +73,10 @@ export function openManagedSessionStream(
   const scheduleRetryOrFail = () => {
     readyState = READY_STATE.CLOSED
     options.onStatusChange('disconnected')
-    if (!options.shouldReconnect() || attempt >= maxAttempts) {
+    if (!options.shouldReconnect()) {
+      return
+    }
+    if (attempt >= maxAttempts) {
       options.onStatusChange('error')
       return
     }

@@ -92,6 +92,9 @@ export interface ChatTimelineProps {
   queuedMessageIds: string[]
   isStreaming: boolean
   isSending: boolean
+  lastRunFailed?: boolean
+  lastRunError?: string
+  userStoppedRun?: boolean
   sessionStatus?: string
   connectionStatus?: string
   activeSessionId?: string
@@ -118,6 +121,9 @@ export function ChatTimeline({
   queuedMessageIds,
   isStreaming,
   isSending,
+  lastRunFailed,
+  lastRunError,
+  userStoppedRun,
   sessionStatus,
   connectionStatus,
   activeSessionId,
@@ -381,6 +387,9 @@ export function ChatTimeline({
   }
 
   const normalizedSessionStatus = (sessionStatus || '').toUpperCase()
+  const hasPendingInterrupt = Array.from(interruptsMap.values()).some(
+    (item) => item.status === 'pending' && (!activeSessionId || item.sessionId === activeSessionId)
+  )
   const isWorkInProgress =
     isStreaming ||
     isSending ||
@@ -391,6 +400,9 @@ export function ChatTimeline({
   )
 
   const showFailedReply = shouldShowFailedReplyCard({
+    lastRunFailed,
+    userStoppedRun,
+    hasPendingInterrupt,
     sessionStatus,
     connectionStatus,
     isStreaming,
@@ -420,6 +432,7 @@ export function ChatTimeline({
         <FailedReplyCard
           onRetry={onRetryLastMessage}
           onStartNewChat={onStartNewChat}
+          errorMessage={lastRunError}
           isRetrying={isSending}
         />
       )}

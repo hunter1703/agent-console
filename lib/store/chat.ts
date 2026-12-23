@@ -39,6 +39,12 @@ export interface ChatSession extends Session {
    */
   queuedMessageIds?: string[]
   isStreaming: boolean
+  /** True when the root run ended with RUN_ERROR and has not yet been retried/restarted. */
+  lastRunFailed?: boolean
+  /** Optional backend error detail from root RUN_ERROR (shown to admins only). */
+  lastRunError?: string
+  /** True when the user stopped the current run manually (suppresses failure UI). */
+  userStoppedRun?: boolean
   typingIndicator?: {
     visible: boolean
     agentName?: string
