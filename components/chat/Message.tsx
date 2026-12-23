@@ -47,6 +47,7 @@ export interface MessageProps {
   onUnsend?: () => void
   /** Roll the session back to before the run that carried this message. */
   onRollback?: () => void
+  onTryAgain?: () => void
   onFollowUp?: (prompt: string) => void
   actionsDisabled?: boolean
   onCopy?: () => void
@@ -142,6 +143,7 @@ function arePropsEqual(prevProps: MessageProps, nextProps: MessageProps): boolea
     prevProps.isClusteredWithPrevious === nextProps.isClusteredWithPrevious &&
     prevProps.queued === nextProps.queued &&
     Boolean(prevProps.onRollback) === Boolean(nextProps.onRollback) &&
+    Boolean(prevProps.onTryAgain) === Boolean(nextProps.onTryAgain) &&
     Boolean(prevProps.onFollowUp) === Boolean(nextProps.onFollowUp) &&
     prevProps.actionsDisabled === nextProps.actionsDisabled &&
     prevProps.className === nextProps.className &&
@@ -164,6 +166,7 @@ const MessageComponent = function Message({
   queued = false,
   onUnsend,
   onRollback,
+  onTryAgain,
   onFollowUp,
   actionsDisabled = false,
   onCopy,
@@ -364,6 +367,7 @@ const MessageComponent = function Message({
                 messageId={id}
                 content={displayContent}
                 onCopy={onCopy}
+                onTryAgain={onTryAgain}
                 onFollowUp={onFollowUp}
                 followUpDisabled={actionsDisabled}
               />

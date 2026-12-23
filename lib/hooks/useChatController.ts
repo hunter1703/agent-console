@@ -264,8 +264,9 @@ export function useChatController() {
 
       const chatStore = useChatStore.getState()
 
-      if (agentId || (session && session.agentId)) {
-        const targetAgentId = agentId || (session && session.agentId)
+      const resolvedTargetAgentId = agentId || session?.agentId || activeSession?.agentId
+      if (resolvedTargetAgentId) {
+        const targetAgentId = resolvedTargetAgentId
         let targetSessionId = activeSession?.sessionId
 
         if (!targetSessionId) {
@@ -607,9 +608,63 @@ export function useChatController() {
       setInputValue(content)
     } catch (err: unknown) {
       if ((err as { status?: number })?.status === 409) {
-        error('Cannot roll back now', 'The agent is still working on this session.')
+        error('Please wait for the current answer to finish')
       } else {
         error('Failed to roll back', (err as Error)?.message)
+      }
+    }
+  }
+
+  const handleRetryAnswer = async (assistantMessageId: string, explicitRunId?: string) => {
+    if (!currentSessionId) return
+
+    const assistantIdx = allMessages.findIndex(
+      (m) => (m.messageId || m.id) === assistantMessageId
+    )
+    if (assistantIdx < 0) return
+
+    const assistantMsg = allMessages[assistantIdx]
+    const resolvedRunId =
+      explicitRunId || (assistantMsg.metadata?.runId as string | undefined)
+
+    // Find the user message that started this run (matching runId first, else nearest prior user turn)
+    let starterUserMsg: (typeof allMessages)[number] | undefined
+    for (let i = assistantIdx - 1; i >= 0; i--) {
+      const candidate = allMessages[i]
+      if (candidate.role !== 'user') continue
+      if (resolvedRunId && candidate.metadata?.runId === resolvedRunId) {
+        starterUserMsg = candidate
+        break
+      }
+      if (!starterUserMsg) starterUserMsg = candidate
+    }
+
+    const rollbackRunId =
+      resolvedRunId || (starterUserMsg?.metadata?.runId as string | undefined)
+    if (!rollbackRunId || !starterUserMsg) return
+
+    try {
+      await rollbackSession(currentSessionId, rollbackRunId)
+      const attachments: ChatAttachmentInput[] | undefined =
+        starterUserMsg.attachments?.map((att) => ({
+          type: 'file',
+          fileDetails: {
+            name: att.name,
+            source: att.source,
+            type: att.type,
+            mimeType: att.mimeType,
+            size: att.size,
+          },
+        }))
+      useChatStore
+        .getState()
+        .removeMessagesFrom(currentSessionId, starterUserMsg.messageId || starterUserMsg.id)
+      await handleSendMessage(starterUserMsg.content, attachments)
+    } catch (err: unknown) {
+      if ((err as { status?: number })?.status === 409) {
+        error('Please wait for the current answer to finish')
+      } else {
+        error('Could not replace answer', (err as Error)?.message)
       }
     }
   }
@@ -685,6 +740,7 @@ export function useChatController() {
     handleNewChat,
     handleUnsendMessage,
     handleRollbackMessage,
+    handleRetryAnswer,
     handleScrollToFirstInterrupt,
     reconnectToSession,
   }

@@ -129,4 +129,43 @@ describe('AnswerActions', () => {
     await user.click(translateBtn)
     expect(onFollowUp).not.toHaveBeenCalled()
   })
+
+  it('asks for inline confirmation on Try again and stays disabled while followUpDisabled is true (S8)', async () => {
+    const user = userEvent.setup()
+    const onTryAgain = vi.fn()
+
+    const { rerender } = render(
+      <AnswerActions
+        messageId="m1"
+        content="Draft"
+        onTryAgain={onTryAgain}
+        followUpDisabled={true}
+      />
+    )
+
+    const disabledBtn = screen.getByRole('button', { name: 'Try again' })
+    expect(disabledBtn).toBeDisabled()
+
+    rerender(
+      <AnswerActions
+        messageId="m1"
+        content="Draft"
+        onTryAgain={onTryAgain}
+        followUpDisabled={false}
+      />
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(screen.getByText('Replace this answer with a new one?')).toBeInTheDocument()
+    expect(onTryAgain).not.toHaveBeenCalled()
+
+    // Cancelling closes prompt without calling onTryAgain
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(onTryAgain).not.toHaveBeenCalled()
+
+    // Confirming calls onTryAgain
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    await user.click(screen.getByRole('button', { name: 'Yes, replace' }))
+    expect(onTryAgain).toHaveBeenCalledTimes(1)
+  })
 })

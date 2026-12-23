@@ -7,6 +7,7 @@ import {
   Copy,
   Languages,
   Minimize2,
+  RotateCcw,
   Share2,
   ThumbsDown,
   ThumbsUp,
@@ -19,6 +20,7 @@ export interface AnswerActionsProps {
   messageId: string
   content: string
   onCopy?: () => void
+  onTryAgain?: () => void | Promise<void>
   onFollowUp?: (prompt: string) => void
   followUpDisabled?: boolean
   className?: string
@@ -52,6 +54,7 @@ export function AnswerActions({
   messageId,
   content,
   onCopy,
+  onTryAgain,
   onFollowUp,
   followUpDisabled = false,
   className,
@@ -59,6 +62,7 @@ export function AnswerActions({
   const [isCopied, setIsCopied] = useState(false)
   const [feedback, setFeedback] = useState<'up' | 'down' | null>(null)
   const [translateOpen, setTranslateOpen] = useState(false)
+  const [confirmTryAgain, setConfirmTryAgain] = useState(false)
   const translateContainerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -148,6 +152,49 @@ export function AnswerActions({
         <Share2 size={14} aria-hidden="true" />
         <span>Share</span>
       </button>
+
+      {onTryAgain &&
+        (confirmTryAgain && !followUpDisabled ? (
+          <div
+            role="group"
+            aria-label="Confirm replacing answer"
+            className="inline-flex flex-wrap items-center gap-2 rounded-lg border border-amber-400/50 bg-amber-50/90 px-2.5 py-1 text-xs text-amber-950 dark:border-amber-400/35 dark:bg-amber-950/35 dark:text-amber-100"
+          >
+            <span className="font-medium">Replace this answer with a new one?</span>
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmTryAgain(false)
+                void onTryAgain()
+              }}
+              className="min-h-11 sm:min-h-7 px-2.5 py-0.5 rounded-md bg-amber-500 text-stone-950 font-semibold hover:bg-amber-400 dark:bg-amber-400 dark:text-zinc-950 dark:hover:bg-amber-300 transition-colors cursor-pointer"
+            >
+              Yes, replace
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmTryAgain(false)}
+              className="min-h-11 sm:min-h-7 px-2 py-0.5 rounded-md text-text-secondary hover:text-text-primary hover:bg-surface-hover transition-colors cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              if (!followUpDisabled) setConfirmTryAgain(true)
+            }}
+            disabled={followUpDisabled}
+            aria-disabled={followUpDisabled || undefined}
+            title={followUpDisabled ? 'Please wait for the current answer' : undefined}
+            aria-label="Try again"
+            className={actionButtonClass}
+          >
+            <RotateCcw size={14} aria-hidden="true" />
+            <span>Try again</span>
+          </button>
+        ))}
 
       {onFollowUp && (
         <>

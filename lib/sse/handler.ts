@@ -333,10 +333,13 @@ export class AGUIEventHandler {
     const role = event.role || 'assistant'
 
     // A queued message that just joined a run can no longer be taken back, and that run is now the
-    // one a rollback of it would target.
+    // one a rollback of it would target. Also record runId on assistant turns for "Try again".
     if (role === 'user') {
       chatStore.clearQueuedMessage(sessionId, messageId)
-      const runId = this.currentRunIds.get(sessionId)
+      const runId = event.runId || this.currentRunIds.get(sessionId)
+      if (runId) chatStore.setMessageRunId(sessionId, messageId, runId)
+    } else if (role === 'assistant') {
+      const runId = event.runId || this.currentRunIds.get(sessionId)
       if (runId) chatStore.setMessageRunId(sessionId, messageId, runId)
     }
 
@@ -412,9 +415,10 @@ export class AGUIEventHandler {
       const agentId = streamingMessage.role === 'assistant'
         ? (event.rawEvent?.author as string | undefined)
         : undefined
-      const runId = streamingMessage.role === 'user'
-        ? this.currentRunIds.get(sessionId)
-        : undefined
+      const runId =
+        streamingMessage.role === 'user' || streamingMessage.role === 'assistant'
+          ? event.runId || this.currentRunIds.get(sessionId)
+          : undefined
       const isInternal = streamingMessage.role === 'system'
 
       // Drain any attachments that arrived before this message was committed

@@ -106,6 +106,7 @@ export interface ChatTimelineProps {
   onUnsendMessage: (messageId: string) => void
   onRollbackMessage: (messageId: string, content: string, runId: string) => void
   onRetryLastMessage?: () => void
+  onRetryAnswer?: (messageId: string, runId?: string) => void
   onStartNewChat?: () => void
   onScrollToPendingInterrupt?: () => void
   onFollowUp?: (prompt: string) => void
@@ -136,6 +137,7 @@ export function ChatTimeline({
   onUnsendMessage,
   onRollbackMessage,
   onRetryLastMessage,
+  onRetryAnswer,
   onStartNewChat,
   onScrollToPendingInterrupt,
   onFollowUp,
@@ -151,6 +153,22 @@ export function ChatTimeline({
       entry.type === 'correction' &&
       correctionEvents[entry.id]?.correctionType === 'compaction'
   )?.id
+
+  let latestAssistantMessageId: string | null = null
+  for (let i = timeline.length - 1; i >= 0; i--) {
+    const entry = timeline[i]
+    if (entry.type !== 'message' || entry.role === 'user') continue
+    const msg = messageById.get(entry.id)
+    if (
+      msg &&
+      msg.role !== 'system' &&
+      !msg.internal &&
+      cleanMessageContent(msg.content || '').trim().length > 0
+    ) {
+      latestAssistantMessageId = entry.id
+      break
+    }
+  }
 
   const estimateTimelineItemSize = useCallback(
     (idx: number) => getTimelineItemEstimatedSize(timeline[idx]?.type),
@@ -246,6 +264,19 @@ export function ChatTimeline({
           prevAgentId === item.agentId &&
           timeDiff < 2 * 60 * 1000
 
+        let resolvedAnswerRunId = committed.metadata?.runId as string | undefined
+        if (!resolvedAnswerRunId && props.sender === 'agent') {
+          for (let j = idx - 1; j >= 0; j--) {
+            const prior = timeline[j]
+            if (prior.type === 'message' && prior.role === 'user') {
+              resolvedAnswerRunId = messageById.get(prior.id)?.metadata?.runId as
+                | string
+                | undefined
+              if (resolvedAnswerRunId) break
+            }
+          }
+        }
+
         return (
           <Message
             key={item.id}
@@ -253,6 +284,14 @@ export function ChatTimeline({
             isClusteredWithPrevious={isClusteredWithPrevious}
             queued={queuedMessageIds.includes(item.id)}
             onUnsend={() => onUnsendMessage(item.id)}
+            onTryAgain={
+              props.sender === 'agent' &&
+              item.id === latestAssistantMessageId &&
+              onRetryAnswer &&
+              resolvedAnswerRunId
+                ? () => onRetryAnswer(props.id, resolvedAnswerRunId)
+                : undefined
+            }
             onFollowUp={props.sender === 'agent' ? onFollowUp : undefined}
             actionsDisabled={actionsDisabled}
             onRollback={

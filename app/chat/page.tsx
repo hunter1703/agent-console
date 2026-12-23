@@ -159,6 +159,7 @@ function ChatPageContent() {
                   resolveAgentName={chat.resolveAgentName}
                   onUnsendMessage={chat.handleUnsendMessage}
                   onRollbackMessage={chat.handleRollbackMessage}
+                  onRetryAnswer={chat.handleRetryAnswer}
                   onRetryLastMessage={chat.handleRetryLastMessage}
                   onStartNewChat={chat.handleNewChat}
                   onFollowUp={(prompt) => chat.handleSendMessage(prompt)}

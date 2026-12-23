@@ -418,4 +418,91 @@ describe('ChatHeader and ChatTimeline helpers', () => {
     await user.click(screen.getByRole('button', { name: 'Take back queued message' }))
     expect(onUnsend).toHaveBeenCalledWith('m-q')
   })
+
+  it('shows Try again only on the latest assistant answer (S8)', async () => {
+    const user = userEvent.setup()
+    const onRetryAnswer = vi.fn()
+    const scrollRef = createRef<HTMLDivElement>()
+
+    const u1 = {
+      id: 'u1',
+      messageId: 'u1',
+      sessionId: 's1',
+      role: 'user' as const,
+      content: 'First prompt',
+      metadata: { runId: 'run-1' },
+      createdTime: '2026-12-23T10:00:00Z',
+      updatedTime: '2026-12-23T10:00:00Z',
+    }
+    const a1 = {
+      id: 'a1',
+      messageId: 'a1',
+      sessionId: 's1',
+      role: 'assistant' as const,
+      content: 'Older answer',
+      metadata: { runId: 'run-1' },
+      createdTime: '2026-12-23T10:00:05Z',
+      updatedTime: '2026-12-23T10:00:05Z',
+    }
+    const u2 = {
+      id: 'u2',
+      messageId: 'u2',
+      sessionId: 's1',
+      role: 'user' as const,
+      content: 'Second prompt',
+      metadata: { runId: 'run-2' },
+      createdTime: '2026-12-23T10:01:00Z',
+      updatedTime: '2026-12-23T10:01:00Z',
+    }
+    const a2 = {
+      id: 'a2',
+      messageId: 'a2',
+      sessionId: 's1',
+      role: 'assistant' as const,
+      content: 'Latest answer',
+      metadata: { runId: 'run-2' },
+      createdTime: '2026-12-23T10:01:05Z',
+      updatedTime: '2026-12-23T10:01:05Z',
+    }
+
+    render(
+      <ChatTimeline
+        timeline={[
+          { type: 'message', id: 'u1', role: 'user' },
+          { type: 'message', id: 'a1', role: 'assistant' },
+          { type: 'message', id: 'u2', role: 'user' },
+          { type: 'message', id: 'a2', role: 'assistant' },
+        ]}
+        streamingMessages={{}}
+        messageById={
+          new Map([
+            ['u1', u1],
+            ['a1', a1],
+            ['u2', u2],
+            ['a2', a2],
+          ])
+        }
+        activeToolCalls={{}}
+        activePlan={null}
+        interruptsMap={new Map()}
+        correctionEvents={{}}
+        queuedMessageIds={[]}
+        isStreaming={false}
+        isSending={false}
+        scrollContainerRef={scrollRef}
+        resolveAgentName={() => 'Social Writer'}
+        onUnsendMessage={vi.fn()}
+        onRollbackMessage={vi.fn()}
+        onRetryAnswer={onRetryAnswer}
+        onDismissCorrection={vi.fn()}
+      />
+    )
+
+    const tryAgainButtons = screen.getAllByRole('button', { name: 'Try again' })
+    expect(tryAgainButtons).toHaveLength(1)
+
+    await user.click(tryAgainButtons[0])
+    await user.click(screen.getByRole('button', { name: 'Yes, replace' }))
+    expect(onRetryAnswer).toHaveBeenCalledWith('a2', 'run-2')
+  })
 })
