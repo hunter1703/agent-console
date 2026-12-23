@@ -268,6 +268,7 @@ export class AGUIEventHandler {
     if (!isRunFinishedEvent(event)) return
 
     const chatStore = this.getChatStore()
+    chatStore.commitIncompleteStreamingMessages(sessionId)
     chatStore.updateSession(sessionId, {
       isStreaming: false,
       lastActivity: new Date().toISOString(),
@@ -293,6 +294,7 @@ export class AGUIEventHandler {
 
     // Clear streaming buffers cleanly and record root run failure (unless stopped by the user).
     // Raw backend message is stored separately so FailedReplyCard can show it to admins only.
+    chatStore.commitIncompleteStreamingMessages(sessionId)
     chatStore.updateSession(sessionId, {
       isStreaming: false,
       lastRunFailed: existing?.userStoppedRun ? false : true,

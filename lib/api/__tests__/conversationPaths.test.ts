@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { APIError, apiClient } from '../client'
 import { resumeInterrupt } from '../interrupts'
-import { getSession, listSessions } from '../services'
+import { getSession, listSessions, stopConversation } from '../services'
 import { openManagedSessionStream } from '@/lib/sse/managedStream'
 import {
   conversationDeletePath,
@@ -13,6 +13,8 @@ import {
   fetchWithConversationFallback,
   getConversationApiGeneration,
   getConversationAssetType,
+  isConversationStopSupported,
+  markConversationStopUnsupported,
   resetConversationApiGeneration,
   withConversationFallback,
 } from '../conversationPaths'
@@ -214,5 +216,20 @@ describe('conversationPaths (S1)', () => {
 
     await getSession('c1')
     expect(getSpy).toHaveBeenCalledWith('/v1/catalog/AgentSession/c1', undefined)
+  })
+
+  it('stopConversation posts to /v1/conversation/{id}/stop without falling back to /v1/session/ on 404 (S6)', async () => {
+    const postSpy = vi
+      .spyOn(apiClient, 'post')
+      .mockRejectedValueOnce(new APIError('Not found', 404))
+
+    await expect(stopConversation('conv-stop')).rejects.toThrow('Not found')
+    expect(postSpy).toHaveBeenCalledTimes(1)
+    expect(postSpy).toHaveBeenCalledWith('/v1/conversation/conv-stop/stop', undefined, undefined)
+    expect(getConversationApiGeneration()).toBe('conversation')
+
+    expect(isConversationStopSupported()).toBe(true)
+    markConversationStopUnsupported()
+    expect(isConversationStopSupported()).toBe(false)
   })
 })

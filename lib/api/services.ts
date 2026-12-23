@@ -10,6 +10,7 @@ import type { RequestOptions } from './client'
 import {
   conversationDeletePath,
   conversationRollbackPath,
+  conversationStopPath,
   conversationUnsendPath,
   withConversationAssetFallback,
   withConversationFallback,
@@ -371,6 +372,17 @@ export async function unsendMessage(
     (generation) => conversationUnsendPath(sessionId, messageId, generation),
     (path) => apiClient.delete<void>(path, options)
   )
+}
+
+/**
+ * Ask the backend to stop the current run after its active step finishes.
+ * POST /v1/conversation/{conversationId}/stop (no legacy fallback).
+ */
+export async function stopConversation(
+  sessionId: string,
+  options?: RequestOptions
+): Promise<void> {
+  return apiClient.post<void>(conversationStopPath(sessionId), undefined, options)
 }
 
 // ============================================================================

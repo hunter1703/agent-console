@@ -30,6 +30,8 @@ export interface MessageInputProps {
   placeholder?: string
   disabled?: boolean
   isStreaming?: boolean
+  isStopping?: boolean
+  stopSupported?: boolean
   className?: string
 }
 
@@ -41,6 +43,8 @@ export function MessageInput({
   placeholder = 'Type a message...',
   disabled = false,
   isStreaming = false,
+  isStopping = false,
+  stopSupported = true,
   className,
 }: MessageInputProps) {
   const [internalValue, setInternalValue] = useState('')
@@ -377,20 +381,24 @@ export function MessageInput({
         )}
 
         {/* Send or Stop Button */}
-        {isStreaming && onStop ? (
+        {isStreaming && onStop && stopSupported ? (
           <button
             type="button"
             onClick={onStop}
+            disabled={isStopping}
+            aria-disabled={isStopping}
             className={cn(
               'flex-shrink-0 min-h-11 px-3 rounded-lg',
               'inline-flex items-center justify-center gap-1.5',
-              'bg-error/10 text-error border border-error/30 hover:bg-error/20',
-              'text-xs font-semibold transition-colors duration-200 cursor-pointer'
+              'bg-error/15 text-red-700 border border-red-300 hover:bg-error/20',
+              'dark:bg-red-500/20 dark:text-red-200 dark:border-red-400/40 dark:hover:bg-red-500/30',
+              'text-xs font-semibold transition-colors duration-200',
+              isStopping ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
             )}
-            aria-label="Stop generating"
+            aria-label="Stop the answer"
           >
             <Square size={12} fill="currentColor" aria-hidden="true" />
-            <span>Stop</span>
+            <span>{isStopping ? 'Stopping…' : 'Stop'}</span>
           </button>
         ) : (
           <button
@@ -461,10 +469,10 @@ export function MessageInput({
       )}
 
       {/* Loading indicator when streaming */}
-      {isStreaming && (
+      {isStreaming && stopSupported && (
         <div className="absolute -bottom-5 right-0 text-xs text-text-tertiary flex items-center gap-1">
           <div className="w-1 h-1 bg-primary rounded-full animate-pulse" />
-          Working… Tap Stop to cancel
+          {isStopping ? 'Stopping after current step…' : 'Working… Tap Stop to cancel'}
         </div>
       )}
     </div>

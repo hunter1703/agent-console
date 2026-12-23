@@ -215,5 +215,18 @@ describe('FailedReplyCard and failed session handling (A1)', () => {
         streamingMessages: {},
       })
     ).toBe(true)
+
+    // Stopped by user never shows FailedReplyCard even if RUN_ERROR arrived
+    expect(
+      shouldShowFailedReplyCard({
+        lastRunFailed: true,
+        userStoppedRun: true,
+        connectionStatus: 'disconnected',
+        isStreaming: false,
+        timeline,
+        messageById,
+        streamingMessages: {},
+      })
+    ).toBe(false)
   })
 })

@@ -179,6 +179,8 @@ function ChatPageContent() {
                 onSend={chat.handleSendMessage}
                 onStop={chat.handleStopGeneration}
                 isStreaming={chat.isSending || chat.isStreaming}
+                isStopping={chat.isStopping}
+                stopSupported={chat.stopSupported}
                 disabled={chat.isInputDisabled || isReplyInProgress}
                 placeholder="Ask anything..."
               />

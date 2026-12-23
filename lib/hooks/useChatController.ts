@@ -5,11 +5,16 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 
 import {
+  isConversationStopSupported,
+  markConversationStopUnsupported,
+} from '@/lib/api/conversationPaths'
+import {
   getAgent,
   getSession,
   listAgents,
   listSessions,
   rollbackSession,
+  stopConversation,
   unsendMessage,
   type FileDetails,
 } from '@/lib/api/services'
@@ -110,15 +115,30 @@ export function useChatController() {
 
   const [inputValue, setInputValue] = useState('')
   const [isSending, setIsSending] = useState(false)
+  const [isStopping, setIsStopping] = useState(false)
+  const [stopSupported, setStopSupported] = useState(() => isConversationStopSupported())
   const sendingRef = useRef(false)
   const sendGenerationRef = useRef(0)
   const sendAbortControllerRef = useRef<AbortController | null>(null)
+  const stopQuietTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
     return () => {
       sendAbortControllerRef.current?.abort()
+      if (stopQuietTimerRef.current) clearTimeout(stopQuietTimerRef.current)
     }
   }, [])
+
+  // Once the run finishes (via RUN_FINISHED, RUN_ERROR, or quiet timeout), clear Stopping…
+  useEffect(() => {
+    if (!isStreaming && !isSending && isStopping) {
+      setIsStopping(false)
+      if (stopQuietTimerRef.current) {
+        clearTimeout(stopQuietTimerRef.current)
+        stopQuietTimerRef.current = null
+      }
+    }
+  }, [isStreaming, isSending, isStopping])
 
   // Sidebar state
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
@@ -440,7 +460,7 @@ export function useChatController() {
     }
   }
 
-  const handleStopGeneration = () => {
+  const finishLocalStop = (targetId?: string) => {
     sendGenerationRef.current++
     sendAbortControllerRef.current?.abort()
     sendAbortControllerRef.current = null
@@ -451,17 +471,69 @@ export function useChatController() {
       chatStore.setSSEConnection(null)
     }
 
-    if (currentSessionId) {
-      chatStore.commitIncompleteStreamingMessages(currentSessionId)
-      chatStore.updateSession(currentSessionId, {
+    if (targetId) {
+      chatStore.commitIncompleteStreamingMessages(targetId)
+      chatStore.updateSession(targetId, {
         isStreaming: false,
+        userStoppedRun: true,
+        lastRunFailed: false,
         connectionStatus: 'disconnected',
       })
     }
 
     setIsSending(false)
+    setIsStopping(false)
     sendingRef.current = false
     chatStore.setInputDisabled(false)
+  }
+
+  const handleStopGeneration = async () => {
+    if (isStopping) return
+
+    const targetId = currentSessionId
+    if (!targetId || targetId.startsWith('session-')) {
+      finishLocalStop(targetId)
+      return
+    }
+
+    const chatStore = useChatStore.getState()
+    chatStore.updateSession(targetId, {
+      userStoppedRun: true,
+      lastRunFailed: false,
+    })
+    setIsStopping(true)
+
+    try {
+      await stopConversation(targetId)
+
+      // Keep the stream open waiting for RUN_FINISHED, RUN_ERROR, or quiet period
+      if (stopQuietTimerRef.current) clearTimeout(stopQuietTimerRef.current)
+      stopQuietTimerRef.current = setTimeout(() => {
+        stopQuietTimerRef.current = null
+        const store = useChatStore.getState()
+        store.commitIncompleteStreamingMessages(targetId)
+        store.updateSession(targetId, {
+          isStreaming: false,
+          userStoppedRun: true,
+          lastRunFailed: false,
+        })
+        setIsSending(false)
+        setIsStopping(false)
+        sendingRef.current = false
+        store.setInputDisabled(false)
+      }, 5000)
+    } catch (err: unknown) {
+      const status = (err as { status?: number })?.status
+      if (status === 404) {
+        // Legacy backend without /stop: hide the Stop button for the rest of the session
+        markConversationStopUnsupported()
+        setStopSupported(false)
+        finishLocalStop(targetId)
+      } else {
+        setIsStopping(false)
+        error('Could not stop right now', 'Please try again in a moment.')
+      }
+    }
   }
 
   const handleNewChat = async () => {
@@ -570,6 +642,8 @@ export function useChatController() {
     inputValue,
     setInputValue,
     isSending,
+    isStopping,
+    stopSupported,
     isInputDisabled,
     isStreaming,
     streamingMessages,
