@@ -269,4 +269,95 @@ describe('ChatHeader and ChatTimeline helpers', () => {
     expect(screen.getByText('Long internal summary #1')).toBeInTheDocument()
     expect(screen.queryByTestId('compaction-divider')).not.toBeInTheDocument()
   })
+
+  it('shows "Waiting for your answer" with jump button on a paused run instead of Thinking or FailedReplyCard (S5)', async () => {
+    const user = userEvent.setup()
+    const scrollRef = createRef<HTMLDivElement>()
+    const scrollIntoViewMock = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoViewMock
+
+    const pendingInterrupt = {
+      id: 'int-pause',
+      sessionId: 's-pause',
+      type: 'DECISION' as const,
+      question: 'Post this photo?',
+      status: 'pending' as const,
+      createdAt: '2026-12-23T12:00:00Z',
+    }
+    const userMsg = {
+      id: 'u-pause',
+      messageId: 'u-pause',
+      sessionId: 's-pause',
+      role: 'user' as const,
+      content: 'Post photo to Instagram',
+      createdTime: '2026-12-23T12:00:00Z',
+      updatedTime: '2026-12-23T12:00:00Z',
+    }
+
+    const { rerender } = render(
+      <ChatTimeline
+        timeline={[
+          { type: 'message', id: 'u-pause', role: 'user' },
+          { type: 'interrupt', id: 'int-pause' },
+        ]}
+        streamingMessages={{}}
+        messageById={new Map([['u-pause', userMsg]])}
+        activeToolCalls={{}}
+        activePlan={null}
+        interruptsMap={new Map([['int-pause', pendingInterrupt]])}
+        correctionEvents={{}}
+        queuedMessageIds={[]}
+        isStreaming={true}
+        isSending={false}
+        connectionStatus="disconnected"
+        activeSessionId="s-pause"
+        scrollContainerRef={scrollRef}
+        resolveAgentName={() => 'Social Writer'}
+        onUnsendMessage={vi.fn()}
+        onRollbackMessage={vi.fn()}
+        onRetryLastMessage={vi.fn()}
+        onDismissCorrection={vi.fn()}
+      />
+    )
+
+    expect(screen.getByTestId('waiting-for-answer')).toHaveTextContent('Waiting for your answer')
+    expect(screen.queryByTestId('typing-indicator')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('failed-reply-card')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Jump to approval' }))
+    expect(scrollIntoViewMock).toHaveBeenCalledTimes(1)
+
+    // Once answered (no longer pending) while stream resumes, Thinking… returns
+    const resolvedMap = new Map([
+      ['int-pause', { ...pendingInterrupt, status: 'resolved' as const }],
+    ])
+    rerender(
+      <ChatTimeline
+        timeline={[
+          { type: 'message', id: 'u-pause', role: 'user' },
+          { type: 'interrupt', id: 'int-pause' },
+        ]}
+        streamingMessages={{}}
+        messageById={new Map([['u-pause', userMsg]])}
+        activeToolCalls={{}}
+        activePlan={null}
+        interruptsMap={resolvedMap}
+        correctionEvents={{}}
+        queuedMessageIds={[]}
+        isStreaming={true}
+        isSending={false}
+        connectionStatus="connected"
+        activeSessionId="s-pause"
+        scrollContainerRef={scrollRef}
+        resolveAgentName={() => 'Social Writer'}
+        onUnsendMessage={vi.fn()}
+        onRollbackMessage={vi.fn()}
+        onRetryLastMessage={vi.fn()}
+        onDismissCorrection={vi.fn()}
+      />
+    )
+
+    expect(screen.queryByTestId('waiting-for-answer')).not.toBeInTheDocument()
+    expect(screen.getByTestId('typing-indicator')).toHaveTextContent('Thinking…')
+  })
 })

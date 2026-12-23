@@ -107,6 +107,7 @@ export interface ChatTimelineProps {
   onRollbackMessage: (messageId: string, content: string, runId: string) => void
   onRetryLastMessage?: () => void
   onStartNewChat?: () => void
+  onScrollToPendingInterrupt?: () => void
   onFollowUp?: (prompt: string) => void
   actionsDisabled?: boolean
   onDismissCorrection: (correctionId: string) => void
@@ -136,6 +137,7 @@ export function ChatTimeline({
   onRollbackMessage,
   onRetryLastMessage,
   onStartNewChat,
+  onScrollToPendingInterrupt,
   onFollowUp,
   actionsDisabled = false,
   onDismissCorrection,
@@ -422,13 +424,23 @@ export function ChatTimeline({
     (item) => item.status === 'pending' && (!activeSessionId || item.sessionId === activeSessionId)
   )
   const isWorkInProgress =
-    isStreaming ||
-    isSending ||
-    normalizedSessionStatus === 'RUNNING' ||
-    normalizedSessionStatus === 'INIT'
+    !hasPendingInterrupt &&
+    (isStreaming ||
+      isSending ||
+      normalizedSessionStatus === 'RUNNING' ||
+      normalizedSessionStatus === 'INIT')
   const hasVisibleStreamingText = Object.values(streamingMessages).some(
     (msg) => cleanMessageContent(msg.content).trim().length > 0
   )
+
+  const handleScrollToInterrupt = () => {
+    if (onScrollToPendingInterrupt) {
+      onScrollToPendingInterrupt()
+      return
+    }
+    const target = document.querySelector('[data-interrupt-status="pending"]')
+    target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
 
   const showFailedReply = shouldShowFailedReplyCard({
     lastRunFailed,
@@ -453,10 +465,27 @@ export function ChatTimeline({
         scrollContainerRef={scrollContainerRef}
       />
 
-      {isWorkInProgress && !hasVisibleStreamingText && (
-        <div className="mt-6" data-testid="typing-indicator">
-          <TypingIndicator />
+      {hasPendingInterrupt ? (
+        <div
+          data-testid="waiting-for-answer"
+          className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/50 bg-amber-50/80 px-4 py-2.5 text-sm text-amber-950 dark:border-amber-400/40 dark:bg-amber-950/30 dark:text-amber-100"
+        >
+          <span className="font-medium">Waiting for your answer</span>
+          <button
+            type="button"
+            onClick={handleScrollToInterrupt}
+            className="min-h-11 px-3 py-1.5 rounded-lg bg-amber-500 text-stone-950 text-xs font-semibold hover:bg-amber-400 dark:bg-amber-400 dark:text-zinc-950 dark:hover:bg-amber-300 transition-colors cursor-pointer"
+          >
+            Jump to approval
+          </button>
         </div>
+      ) : (
+        isWorkInProgress &&
+        !hasVisibleStreamingText && (
+          <div className="mt-6" data-testid="typing-indicator">
+            <TypingIndicator />
+          </div>
+        )
       )}
 
       {showFailedReply && onRetryLastMessage && (

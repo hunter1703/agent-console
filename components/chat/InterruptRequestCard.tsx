@@ -10,6 +10,7 @@ import { MultipleChoiceInput } from './MultipleChoiceInput'
 import { TextInterruptInput } from './TextInterruptInput'
 import { LinkedToolCall } from './LinkedToolCall'
 import { useInterruptStore } from '@/lib/stores/interruptStore'
+import { useChatStore } from '@/lib/store/chat'
 import { submitInterruptResponse } from '@/lib/api/interrupts'
 import { formatFriendlyApprovalQuestion } from '@/lib/utils/friendlyApprovals'
 import { cn } from '@/lib/utils'
@@ -52,6 +53,19 @@ function InterruptRequestCardComponent({
       ? submitInterruptResponse(sessionId!, interrupt.id, payload, childSessionId)
       : submitInterruptResponse(sessionId!, interrupt.id, payload)
 
+  const markSessionResuming = () => {
+    if (!sessionId) return
+    const chatStore = useChatStore.getState()
+    if (chatStore.sessions[sessionId]) {
+      chatStore.updateSession(sessionId, {
+        isStreaming: true,
+        lastRunFailed: false,
+        lastRunError: undefined,
+        userStoppedRun: false,
+      })
+    }
+  }
+
   // ── Approve (DECISION) ──────────────────────────────────────────────
   const handleApprove = async () => {
     if (!sessionId) {
@@ -66,6 +80,7 @@ function InterruptRequestCardComponent({
         approved: true,
       })
       updateInterrupt(interrupt.id, 'resolved')
+      markSessionResuming()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to submit')
     } finally {
@@ -87,6 +102,7 @@ function InterruptRequestCardComponent({
         approved: false,
       })
       updateInterrupt(interrupt.id, 'rejected')
+      markSessionResuming()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to submit')
     } finally {
@@ -138,6 +154,7 @@ function InterruptRequestCardComponent({
         answer,
       })
       updateInterrupt(interrupt.id, 'resolved', answer)
+      markSessionResuming()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to submit')
     } finally {
