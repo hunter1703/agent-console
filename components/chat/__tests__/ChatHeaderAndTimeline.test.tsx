@@ -360,4 +360,62 @@ describe('ChatHeader and ChatTimeline helpers', () => {
     expect(screen.queryByTestId('waiting-for-answer')).not.toBeInTheDocument()
     expect(screen.getByTestId('typing-indicator')).toHaveTextContent('Thinking…')
   })
+
+  it('allows queuing a follow-up in MessageInput while streaming and renders queued chip + Take back action (S7)', async () => {
+    const user = userEvent.setup()
+    const onSend = vi.fn()
+    const onUnsend = vi.fn()
+    const scrollRef = createRef<HTMLDivElement>()
+
+    const { rerender } = render(
+      <MessageInput
+        value="Follow up note"
+        onChange={vi.fn()}
+        onSend={onSend}
+        onStop={vi.fn()}
+        isStreaming={true}
+        canQueueWhileStreaming={true}
+      />
+    )
+
+    expect(screen.getByRole('button', { name: 'Stop the answer' })).toBeInTheDocument()
+    const sendButton = screen.getByRole('button', { name: 'Send message' })
+    expect(sendButton).not.toBeDisabled()
+    await user.click(sendButton)
+    expect(onSend).toHaveBeenCalledWith('Follow up note', [])
+
+    const queuedMsg = {
+      id: 'm-q',
+      messageId: 'm-q',
+      sessionId: 's1',
+      role: 'user' as const,
+      content: 'Follow up note',
+      createdTime: '2026-12-23T12:00:00Z',
+      updatedTime: '2026-12-23T12:00:00Z',
+    }
+    rerender(
+      <ChatTimeline
+        timeline={[{ type: 'message', id: 'm-q', role: 'user' }]}
+        streamingMessages={{}}
+        messageById={new Map([['m-q', queuedMsg]])}
+        activeToolCalls={{}}
+        activePlan={null}
+        interruptsMap={new Map()}
+        correctionEvents={{}}
+        queuedMessageIds={['m-q']}
+        isStreaming={true}
+        isSending={false}
+        scrollContainerRef={scrollRef}
+        resolveAgentName={() => 'Social Writer'}
+        onUnsendMessage={onUnsend}
+        onRollbackMessage={vi.fn()}
+        onDismissCorrection={vi.fn()}
+      />
+    )
+
+    const chip = screen.getByTestId('queued-message-chip')
+    expect(chip).toHaveTextContent('Waiting — will be sent after the current answer')
+    await user.click(screen.getByRole('button', { name: 'Take back queued message' }))
+    expect(onUnsend).toHaveBeenCalledWith('m-q')
+  })
 })

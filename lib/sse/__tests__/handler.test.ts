@@ -326,4 +326,27 @@ describe('AGUIEventHandler replay safety', () => {
     expect(warnSpy).not.toHaveBeenCalled()
     warnSpy.mockRestore()
   })
+
+  it('replays queued message_received events and clears queued state when TEXT_MESSAGE_START role=user arrives (S7)', () => {
+    const handler = new AGUIEventHandler()
+    send(handler, sessionId, { type: 'RUN_STARTED', runId: 'run-1', threadId: sessionId, rawEvent: { author: 'social' } })
+
+    // Replayed queued follow-up
+    send(handler, sessionId, {
+      type: 'CUSTOM',
+      name: 'message_received',
+      value: { messageId: 'msg-q1', text: 'Wait add prices too' },
+    })
+
+    let session = useChatStore.getState().sessions[sessionId]
+    expect(session.queuedMessageIds).toContain('msg-q1')
+    expect(session.messages.some((m) => m.messageId === 'msg-q1' && m.content === 'Wait add prices too')).toBe(true)
+
+    // Message joins a new run -> chip cleared
+    send(handler, sessionId, { type: 'RUN_STARTED', runId: 'run-2', threadId: sessionId, rawEvent: { author: 'social' } })
+    send(handler, sessionId, { type: 'TEXT_MESSAGE_START', messageId: 'msg-q1', role: 'user', runId: 'run-2' })
+
+    session = useChatStore.getState().sessions[sessionId]
+    expect(session.queuedMessageIds).not.toContain('msg-q1')
+  })
 })

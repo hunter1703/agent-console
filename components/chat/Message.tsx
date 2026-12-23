@@ -20,7 +20,7 @@
  */
 
 import { motion, useInView } from 'framer-motion'
-import { Copy, Check, X, RotateCcw } from 'lucide-react'
+import { Copy, Check, RotateCcw } from 'lucide-react'
 import { useState, useRef, memo } from 'react'
 import { cn, cleanMessageContent } from '@/lib/utils'
 import { springPresets } from '@/lib/constants/animations'
@@ -84,9 +84,9 @@ const CopyButton = memo(function CopyButton({
         animate={
           isCopied
             ? {
-                scale: [1, 1.3, 1],
-                rotate: [0, 360, 360],
-              }
+              scale: [1, 1.3, 1],
+              rotate: [0, 360, 360],
+            }
             : {}
         }
         transition={{ duration: 0.5, ease: 'easeInOut' }}
@@ -279,65 +279,70 @@ const MessageComponent = function Message({
 
         {/* USER MESSAGE - Minimal bubble */}
         {isUser && (
-          <div className="relative inline-flex items-start gap-2">
-            <div
-              className={cn(
-                'px-5 py-3.5',
-                'bg-surface-hover/60',
-                'rounded-[20px]',
-                'border border-border-subtle/50'
-              )}
-            >
-              {displayContent && (
-                <div className="text-[15px] text-text-primary whitespace-pre-wrap break-words leading-[1.65] font-normal tracking-[-0.01em] select-text cursor-text">
-                  {displayContent}
+          <div className="flex flex-col items-start">
+            <div className="relative inline-flex items-start gap-2">
+              <div
+                className={cn(
+                  'px-5 py-3.5',
+                  'bg-surface-hover/60',
+                  'rounded-[20px]',
+                  'border border-border-subtle/50'
+                )}
+              >
+                {displayContent && (
+                  <div className="text-[15px] text-text-primary whitespace-pre-wrap break-words leading-[1.65] font-normal tracking-[-0.01em] select-text cursor-text">
+                    {displayContent}
+                  </div>
+                )}
+                {attachments && attachments.length > 0 && (
+                  <div className={cn("flex flex-col gap-1", displayContent && "mt-2")}>
+                    {attachments.map((att) => (
+                      <AttachmentPreview key={att.source} attachment={att} />
+                    ))}
+                  </div>
+                )}
+              </div>
+              {/* Only show the message-level copy button when there's text content and no attachments
+                  (attachments have their own copy button) */}
+              {displayContent && (!attachments || attachments.length === 0) && (
+                <div className={cn("transition-opacity duration-200 flex-shrink-0 mt-1", isHovered ? "opacity-100" : "opacity-0 pointer-events-none")}>
+                  <CopyButton isCopied={isCopied} onClick={handleCopy} />
                 </div>
               )}
-              {attachments && attachments.length > 0 && (
-                <div className={cn("flex flex-col gap-1", displayContent && "mt-2")}>
-                  {attachments.map((att) => (
-                    <AttachmentPreview key={att.source} attachment={att} />
-                  ))}
+              {/* An accepted message has a run behind it, so the session can be rolled back to
+                  before that run and the message offered for editing again. */}
+              {onRollback && (
+                <div className={cn("transition-opacity duration-200 flex-shrink-0 mt-1", isHovered ? "opacity-100" : "opacity-0 pointer-events-none")}>
+                  <button
+                    type="button"
+                    onClick={onRollback}
+                    title="Roll back to this message"
+                    aria-label="Roll back to this message"
+                    className="p-2 rounded-lg bg-surface shadow-md border border-border-subtle hover:bg-surface-hover transition-all duration-200"
+                  >
+                    <RotateCcw size={14} className="text-text-tertiary" strokeWidth={2} />
+                  </button>
                 </div>
               )}
             </div>
+
             {/* A queued message has not reached the agent yet, so it can still be taken back. */}
             {queued && (
-              <div className="flex items-center gap-1 flex-shrink-0 mt-2 pl-1">
-                <span className="text-xs text-text-tertiary">Queued</span>
+              <div
+                data-testid="queued-message-chip"
+                className="mt-2 inline-flex flex-wrap items-center gap-2 rounded-full border border-amber-400/40 bg-amber-50/90 px-3 py-1 text-xs text-amber-950 dark:border-amber-400/30 dark:bg-amber-950/35 dark:text-amber-100"
+              >
+                <span>Waiting — will be sent after the current answer</span>
                 {onUnsend && (
                   <button
                     type="button"
                     onClick={onUnsend}
-                    title="Unsend"
-                    aria-label="Unsend queued message"
-                    className="p-1 rounded-md text-text-tertiary hover:text-error hover:bg-surface-hover transition-colors"
+                    aria-label="Take back queued message"
+                    className="min-h-11 sm:min-h-7 px-2 py-0.5 rounded-full font-semibold underline underline-offset-2 hover:text-amber-800 dark:hover:text-amber-200 transition-colors cursor-pointer"
                   >
-                    <X size={13} strokeWidth={2.5} />
+                    Take back
                   </button>
                 )}
-              </div>
-            )}
-            {/* Only show the message-level copy button when there's text content and no attachments
-                (attachments have their own copy button) */}
-            {displayContent && (!attachments || attachments.length === 0) && (
-              <div className={cn("transition-opacity duration-200 flex-shrink-0 mt-1", isHovered ? "opacity-100" : "opacity-0 pointer-events-none")}>
-                <CopyButton isCopied={isCopied} onClick={handleCopy} />
-              </div>
-            )}
-            {/* An accepted message has a run behind it, so the session can be rolled back to
-                before that run and the message offered for editing again. */}
-            {onRollback && (
-              <div className={cn("transition-opacity duration-200 flex-shrink-0 mt-1", isHovered ? "opacity-100" : "opacity-0 pointer-events-none")}>
-                <button
-                  type="button"
-                  onClick={onRollback}
-                  title="Roll back to this message"
-                  aria-label="Roll back to this message"
-                  className="p-2 rounded-lg bg-surface shadow-md border border-border-subtle hover:bg-surface-hover transition-all duration-200"
-                >
-                  <RotateCcw size={14} className="text-text-tertiary" strokeWidth={2} />
-                </button>
               </div>
             )}
           </div>

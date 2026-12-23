@@ -30,6 +30,7 @@ export interface MessageInputProps {
   placeholder?: string
   disabled?: boolean
   isStreaming?: boolean
+  canQueueWhileStreaming?: boolean
   isStopping?: boolean
   stopSupported?: boolean
   className?: string
@@ -43,6 +44,7 @@ export function MessageInput({
   placeholder = 'Type a message...',
   disabled = false,
   isStreaming = false,
+  canQueueWhileStreaming = false,
   isStopping = false,
   stopSupported = true,
   className,
@@ -82,8 +84,8 @@ export function MessageInput({
   const activeLanguageLabel =
     VOICE_LANGUAGES.find(item => item.code === language)?.label ?? 'English'
 
-  // Simplified disabled state - trust the props
-  const isInputDisabled = disabled || isStreaming
+  // Allow sending queued follow-ups while streaming when backend supports queueing
+  const isInputDisabled = disabled || (isStreaming && !canQueueWhileStreaming)
   
   // File handling functions
   const handleFileSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -380,8 +382,8 @@ export function MessageInput({
           </div>
         )}
 
-        {/* Send or Stop Button */}
-        {isStreaming && onStop && stopSupported ? (
+        {/* Send / Stop Buttons */}
+        {isStreaming && onStop && stopSupported && (
           <button
             type="button"
             onClick={onStop}
@@ -400,7 +402,9 @@ export function MessageInput({
             <Square size={12} fill="currentColor" aria-hidden="true" />
             <span>{isStopping ? 'Stopping…' : 'Stop'}</span>
           </button>
-        ) : (
+        )}
+
+        {(!isStreaming || !onStop || !stopSupported || (canQueueWhileStreaming && canSend)) && (
           <button
             type="button"
             onClick={handleSend}

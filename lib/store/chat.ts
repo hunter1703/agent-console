@@ -313,6 +313,7 @@ export const useChatStore = create<ChatState>()(
             // Backend user messages have real IDs, temp messages have temp-user-* IDs
             let updatedMessages = session.messages
             let updatedTimeline = session.timeline ?? []
+            let updatedQueuedIds = session.queuedMessageIds
 
             if (message.role === 'user' && !msgId.startsWith('temp-user-')) {
               // Match the OLDEST unresolved temp message with matching content — not just the
@@ -342,6 +343,15 @@ export const useChatStore = create<ChatState>()(
                 updatedTimeline = updatedTimeline.map((t) =>
                   t.type === 'message' && t.id === tempMessage.messageId ? { ...t, id: msgId } : t
                 )
+                if (updatedQueuedIds?.includes(tempMessage.messageId)) {
+                  updatedQueuedIds = Array.from(
+                    new Set(
+                      updatedQueuedIds.map((id) =>
+                        id === tempMessage.messageId ? msgId : id
+                      )
+                    )
+                  )
+                }
               }
             }
 
@@ -352,6 +362,7 @@ export const useChatStore = create<ChatState>()(
                   ...session,
                   messages: [...updatedMessages, message],
                   timeline: updatedTimeline,
+                  queuedMessageIds: updatedQueuedIds,
                   lastActivity: new Date().toISOString(),
                 },
               },
@@ -378,11 +389,20 @@ export const useChatStore = create<ChatState>()(
                 ? { ...item, id: realMessageId }
                 : item
             )
+            const queuedMessageIds = session.queuedMessageIds?.includes(tempMessageId)
+              ? Array.from(
+                  new Set(
+                    session.queuedMessageIds.map((id) =>
+                      id === tempMessageId ? realMessageId : id
+                    )
+                  )
+                )
+              : session.queuedMessageIds
 
             return {
               sessions: {
                 ...state.sessions,
-                [sessionId]: { ...session, messages, timeline },
+                [sessionId]: { ...session, messages, timeline, queuedMessageIds },
               },
             }
           })

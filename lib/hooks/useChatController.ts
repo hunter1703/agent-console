@@ -239,18 +239,30 @@ export function useChatController() {
     message: string,
     attachments?: ChatAttachmentInput[]
   ) => {
-    if ((!message.trim() && (!attachments || attachments.length === 0)) || isSending || sendingRef.current) return
+    if (!message.trim() && (!attachments || attachments.length === 0)) return
+
+    const existingConvId = activeSession?.sessionId
+    const canQueueIntoExisting = Boolean(
+      existingConvId && !existingConvId.startsWith('session-')
+    )
+    if ((isSending || sendingRef.current) && !canQueueIntoExisting) return
+
+    const isQueueingFollowUp =
+      canQueueIntoExisting && Boolean(activeSession?.isStreaming || isSending || sendingRef.current)
 
     sendingRef.current = true
-    const myGeneration = ++sendGenerationRef.current
+    const myGeneration = isQueueingFollowUp ? sendGenerationRef.current : ++sendGenerationRef.current
     const abortController = new AbortController()
-    sendAbortControllerRef.current = abortController
+    if (!isQueueingFollowUp) {
+      sendAbortControllerRef.current = abortController
+    }
 
     try {
-      setIsSending(true)
+      if (!isQueueingFollowUp) {
+        setIsSending(true)
+      }
 
       const chatStore = useChatStore.getState()
-      chatStore.setInputDisabled(true)
 
       if (agentId || (session && session.agentId)) {
         const targetAgentId = agentId || (session && session.agentId)
@@ -311,6 +323,9 @@ export function useChatController() {
         })
         chatStore.addMessage(targetSessionId, userMessage)
         chatStore.addTimelineItem(targetSessionId, { type: 'message', id: tempMessageId, role: 'user' })
+        if (isQueueingFollowUp) {
+          chatStore.markMessageQueued(targetSessionId, tempMessageId)
+        }
         setInputValue('')
 
         if (!targetAgentId) {
@@ -321,7 +336,7 @@ export function useChatController() {
         const { invokeAgentStream } = await import('@/lib/api/services')
         const eventHandler = getAGUIEventHandler()
 
-        if (chatStore.sseConnection) {
+        if (!isQueueingFollowUp && chatStore.sseConnection) {
           chatStore.sseConnection.close()
           chatStore.setSSEConnection(null)
         }
@@ -427,12 +442,14 @@ export function useChatController() {
       console.error('Failed to send message', messageText)
       error('Failed to send message', messageText)
     } finally {
-      setIsSending(false)
-      sendingRef.current = false
-      if (sendAbortControllerRef.current === abortController) {
-        sendAbortControllerRef.current = null
+      if (!isQueueingFollowUp) {
+        setIsSending(false)
+        sendingRef.current = false
+        if (sendAbortControllerRef.current === abortController) {
+          sendAbortControllerRef.current = null
+        }
+        useChatStore.getState().setInputDisabled(false)
       }
-      useChatStore.getState().setInputDisabled(false)
     }
   }
 
@@ -575,7 +592,7 @@ export function useChatController() {
       const status = (err as { status?: number })?.status
       if (status === 409) {
         useChatStore.getState().clearQueuedMessage(currentSessionId, messageId)
-        error('Too late to unsend', 'The agent has already picked up this message.')
+        error('Too late — the assistant has already read it')
       } else {
         error('Failed to unsend message', (err as { message?: string })?.message)
       }

@@ -179,9 +179,12 @@ function ChatPageContent() {
                 onSend={chat.handleSendMessage}
                 onStop={chat.handleStopGeneration}
                 isStreaming={chat.isSending || chat.isStreaming}
+                canQueueWhileStreaming={Boolean(
+                  chat.currentSessionId && !chat.currentSessionId.startsWith('session-')
+                )}
                 isStopping={chat.isStopping}
                 stopSupported={chat.stopSupported}
-                disabled={chat.isInputDisabled || isReplyInProgress}
+                disabled={chat.isInputDisabled}
                 placeholder="Ask anything..."
               />
             }
