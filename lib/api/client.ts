@@ -8,14 +8,101 @@
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 export class APIError extends Error {
+  public readonly code?: string;
+
   constructor(
     message: string,
     public status: number,
-    public details?: any
+    public details?: any,
+    code?: string
   ) {
     super(message);
     this.name = 'APIError';
+    if (code !== undefined) {
+      this.code = code;
+    } else if (
+      details &&
+      typeof details === 'object' &&
+      ('code' in details) &&
+      (typeof details.code === 'string' || typeof details.code === 'number')
+    ) {
+      this.code = String(details.code);
+    }
   }
+}
+
+export function looksTechnicalErrorText(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+  if (
+    (trimmed.startsWith('{') && trimmed.endsWith('}')) ||
+    (trimmed.startsWith('[') && trimmed.endsWith(']'))
+  ) {
+    return true;
+  }
+  return (
+    /\n\s*at\s+[\w.$<>]+\(/.test(trimmed) ||
+    /\b(Exception|NullPointerException|IllegalArgumentException|RuntimeException|StackTrace|Caused by:)\b/.test(
+      trimmed
+    ) ||
+    /\b[a-z]+\.[a-z]+\.[A-Z]\w+Exception\b/.test(trimmed)
+  );
+}
+
+export function mapStatusToFriendlyErrorMessage(
+  status: number,
+  backendMessage?: string,
+  options?: { isAdmin?: boolean; conflictMessage?: string }
+): string {
+  if (status === 401) return 'Please sign in again';
+  if (status === 403) return "You don't have access to this";
+  if (status === 404) return 'This chat no longer exists';
+  if (status >= 500) return 'Something went wrong on our side. Please try again.';
+
+  if (status === 409) {
+    if (options?.conflictMessage) return options.conflictMessage;
+    if (backendMessage && (options?.isAdmin || !looksTechnicalErrorText(backendMessage))) {
+      return backendMessage;
+    }
+    return 'Please wait for the current answer to finish';
+  }
+
+  if (backendMessage && (options?.isAdmin || !looksTechnicalErrorText(backendMessage))) {
+    return backendMessage;
+  }
+
+  return 'Something went wrong. Please try again.';
+}
+
+export async function parseAPIErrorFromResponse(response: Response): Promise<APIError> {
+  const text = await response.text().catch(() => '');
+  let parsed: Record<string, unknown> = {};
+
+  if (text) {
+    try {
+      const json = JSON.parse(text);
+      if (json && typeof json === 'object') {
+        parsed = json as Record<string, unknown>;
+      }
+    } catch {
+      parsed = { rawMessage: text };
+    }
+  }
+
+  const code =
+    typeof parsed.code === 'string' || typeof parsed.code === 'number'
+      ? String(parsed.code)
+      : undefined;
+  const rawMessage =
+    typeof parsed.message === 'string' && parsed.message.trim()
+      ? parsed.message.trim()
+      : typeof parsed.rawMessage === 'string' && parsed.rawMessage.trim()
+        ? parsed.rawMessage.trim()
+        : undefined;
+
+  const status = response.status;
+  const friendlyMessage = mapStatusToFriendlyErrorMessage(status, rawMessage);
+  return new APIError(friendlyMessage, status, parsed, code);
 }
 
 export interface FetchOptions extends RequestInit {
@@ -59,12 +146,7 @@ export async function fetchWithRetry<T>(
       clearTimeout(timeoutId);
 
       if (!response.ok) {
-        const error = await response.json().catch(() => ({}));
-        throw new APIError(
-          error.message || `HTTP ${response.status}`,
-          response.status,
-          error
-        );
+        throw await parseAPIErrorFromResponse(response);
       }
 
       if (response.status === 204) {

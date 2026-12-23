@@ -28,6 +28,7 @@
  */
 
 import type { InterruptType } from '@/types/interrupt'
+import { parseAPIErrorFromResponse } from './client'
 import {
   conversationResumePath,
   fetchWithConversationFallback,
@@ -89,10 +90,7 @@ export async function submitInterruptResponse(
   )
 
   if (!response.ok) {
-    const errorText = await response.text().catch(() => '')
-    throw new Error(
-      `Interrupt response failed: HTTP ${response.status}${errorText ? ` — ${errorText}` : ''}`,
-    )
+    throw await parseAPIErrorFromResponse(response)
   }
   // 2xx → success, widget can be resolved by caller
 }

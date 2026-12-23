@@ -9,7 +9,11 @@
 export { APIError } from './client'
 
 // Import for local use
-import { APIError } from './client'
+import {
+  APIError,
+  looksTechnicalErrorText,
+  mapStatusToFriendlyErrorMessage,
+} from './client'
 
 // ============================================================================
 // Error Types
@@ -90,7 +94,12 @@ export function isServerError(error: unknown): boolean {
 /**
  * Convert API error to user-friendly message
  */
-export function getErrorMessage(error: unknown): UserFriendlyError {
+export function getErrorMessage(
+  error: unknown,
+  options?: { isAdmin?: boolean; conflictMessage?: string }
+): UserFriendlyError {
+  const isAdmin = Boolean(options?.isAdmin)
+
   // Network errors
   if (error instanceof Error && error.name === 'TypeError') {
     return {
@@ -104,7 +113,21 @@ export function getErrorMessage(error: unknown): UserFriendlyError {
 
   // API client errors
   if (error instanceof APIError) {
-    if (error.status === 408) {
+    const detailsObj =
+      error.details && typeof error.details === 'object'
+        ? (error.details as { code?: string | number; message?: string })
+        : undefined
+    const parsedCodeNum =
+      detailsObj?.code !== undefined && /^\d{3}$/.test(String(detailsObj.code))
+        ? Number(detailsObj.code)
+        : undefined
+    const status = error.status || parsedCodeNum || 500
+    const rawDetailMsg =
+      typeof detailsObj?.message === 'string' && detailsObj.message.trim()
+        ? detailsObj.message.trim()
+        : error.message
+
+    if (status === 408) {
       return {
         title: 'Request Timeout',
         message: 'The request took too long to complete. Please try again.',
@@ -114,19 +137,29 @@ export function getErrorMessage(error: unknown): UserFriendlyError {
       }
     }
 
-    switch (error.status) {
+    if (status >= 500) {
+      return {
+        title: 'Server Error',
+        message: mapStatusToFriendlyErrorMessage(status, rawDetailMsg, { isAdmin }),
+        action: 'Retry',
+        retryable: true,
+        severity: 'error'
+      }
+    }
+
+    switch (status) {
       case 400:
         return {
           title: 'Invalid Request',
-          message: error.message || 'The request contains invalid data.',
+          message: mapStatusToFriendlyErrorMessage(status, rawDetailMsg, { isAdmin }),
           retryable: false,
           severity: 'error'
         }
 
       case 401:
         return {
-          title: 'Authentication Required',
-          message: 'Please sign in to continue.',
+          title: 'Please sign in again',
+          message: 'Please sign in again',
           action: 'Sign In',
           retryable: false,
           severity: 'warning'
@@ -135,7 +168,7 @@ export function getErrorMessage(error: unknown): UserFriendlyError {
       case 403:
         return {
           title: 'Access Denied',
-          message: 'You don\'t have permission to perform this action.',
+          message: "You don't have access to this",
           retryable: false,
           severity: 'error'
         }
@@ -143,7 +176,7 @@ export function getErrorMessage(error: unknown): UserFriendlyError {
       case 404:
         return {
           title: 'Not Found',
-          message: 'The requested resource could not be found.',
+          message: 'This chat no longer exists',
           retryable: false,
           severity: 'error'
         }
@@ -151,7 +184,10 @@ export function getErrorMessage(error: unknown): UserFriendlyError {
       case 409:
         return {
           title: 'Conflict',
-          message: error.message || 'This action conflicts with existing data.',
+          message: mapStatusToFriendlyErrorMessage(status, rawDetailMsg, {
+            isAdmin,
+            conflictMessage: options?.conflictMessage,
+          }),
           retryable: false,
           severity: 'warning'
         }
@@ -159,7 +195,7 @@ export function getErrorMessage(error: unknown): UserFriendlyError {
       case 422:
         return {
           title: 'Validation Error',
-          message: error.message || 'Please check your input and try again.',
+          message: mapStatusToFriendlyErrorMessage(status, rawDetailMsg, { isAdmin }),
           retryable: false,
           severity: 'error'
         }
@@ -173,30 +209,10 @@ export function getErrorMessage(error: unknown): UserFriendlyError {
           severity: 'warning'
         }
 
-      case 500:
-        return {
-          title: 'Server Error',
-          message: 'Something went wrong on our end. Please try again.',
-          action: 'Retry',
-          retryable: true,
-          severity: 'error'
-        }
-
-      case 502:
-      case 503:
-      case 504:
-        return {
-          title: 'Service Unavailable',
-          message: 'The service is temporarily unavailable. Please try again later.',
-          action: 'Retry',
-          retryable: true,
-          severity: 'error'
-        }
-
       default:
         return {
           title: 'Request Failed',
-          message: error.message || 'An unexpected error occurred.',
+          message: mapStatusToFriendlyErrorMessage(status, rawDetailMsg, { isAdmin }),
           action: 'Retry',
           retryable: isRetryableError(error),
           severity: 'error'
@@ -204,10 +220,16 @@ export function getErrorMessage(error: unknown): UserFriendlyError {
     }
   }
 
-  // Generic errors
+  // Generic errors: never leak raw stack traces or JSON to non-admins
+  const rawMessage = error instanceof Error ? error.message : typeof error === 'string' ? error : ''
+  const safeMessage =
+    rawMessage && (isAdmin || !looksTechnicalErrorText(rawMessage))
+      ? rawMessage
+      : 'Something went wrong. Please try again.'
+
   return {
     title: 'Unexpected Error',
-    message: error instanceof Error ? error.message : 'An unexpected error occurred.',
+    message: safeMessage,
     action: 'Retry',
     retryable: false,
     severity: 'error'
