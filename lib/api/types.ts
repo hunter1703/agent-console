@@ -174,6 +174,8 @@ export interface Message extends BaseEntity {
   sessionId: string
   role: MessageRole
   content: string
+  /** True for internal AI-only messages (e.g. role system) hidden from chat bubbles. */
+  internal?: boolean
   metadata?: {
     parentId?: string | null
     childrenIds?: string[]

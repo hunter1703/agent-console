@@ -244,6 +244,13 @@ export interface CompactionEvent extends CustomEvent {
   }
 }
 
+export interface KeepAliveEvent extends CustomEvent {
+  name: 'keep_alive'
+  value?: {
+    timestamp?: number
+  }
+}
+
 export interface AttachmentFileDetails {
   name: string
   source: string
@@ -312,6 +319,7 @@ export type AGUIEvent =
   | MessageUnsentEvent
   | RejectedResponseEvent
   | CompactionEvent
+  | KeepAliveEvent
   | CustomEvent
   | MetaEvent
 
@@ -405,6 +413,10 @@ export function isRejectedResponseEvent(event: AGUIEvent): event is RejectedResp
 
 export function isCompactionEvent(event: AGUIEvent): event is CompactionEvent {
   return event.type === 'CUSTOM' && (event as CustomEvent).name === 'compaction'
+}
+
+export function isKeepAliveEvent(event: AGUIEvent): event is KeepAliveEvent {
+  return event.type === 'CUSTOM' && (event as CustomEvent).name === 'keep_alive'
 }
 
 export function isReasoningStartEvent(event: AGUIEvent): event is ReasoningStartEvent {

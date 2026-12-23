@@ -540,7 +540,10 @@ export function useChatController() {
   }, [allMessages])
 
   const hasValidContext = !!(sessionId || agentId)
-  const hasMessages = hasValidContext && (allMessages.length > 0 || Object.keys(streamingMessages).length > 0)
+  const hasVisibleMessages =
+    allMessages.some((m) => !m.internal && m.role !== 'system') ||
+    Object.values(streamingMessages).some((m) => m.role !== 'system')
+  const hasMessages = hasValidContext && hasVisibleMessages
   const isLoadingSessionData = Boolean(isLoadingSession && sessionId)
   const isWaitingForMessages = hasValidContext && !hasMessages && isLoadingSessionData
 

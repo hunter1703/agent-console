@@ -20,6 +20,8 @@ import { FailedReplyCard, shouldShowFailedReplyCard } from '@/components/chat/Fa
 import { VirtualTimelineList } from '@/components/chat/VirtualTimelineList'
 import { WebSearchToolCard, isWebSearchTool } from '@/components/chat/WebSearchToolCard'
 import type { Message as ApiMessage } from '@/lib/api/types'
+import { useAuthStore } from '@/lib/store/auth'
+import { isAdminUser } from '@/lib/utils/roles'
 import type {
   ActiveToolCall,
   CorrectionEvent,
@@ -138,6 +140,16 @@ export function ChatTimeline({
   actionsDisabled = false,
   onDismissCorrection,
 }: ChatTimelineProps) {
+  const user = useAuthStore((state) => state.user)
+  const roleIds = useAuthStore((state) => state.roleIds)
+  const isAdmin = isAdminUser(roleIds, user)
+
+  const firstCompactionTimelineId = timeline.find(
+    (entry) =>
+      entry.type === 'correction' &&
+      correctionEvents[entry.id]?.correctionType === 'compaction'
+  )?.id
+
   const estimateTimelineItemSize = useCallback(
     (idx: number) => getTimelineItemEstimatedSize(timeline[idx]?.type),
     [timeline]
@@ -154,6 +166,7 @@ export function ChatTimeline({
       const committed = messageById.get(item.id)
 
       if (streaming) {
+        if (streaming.role === 'system') return null
         const isUserMsg = item.role === 'user'
         const cleanStreamText = cleanMessageContent(streaming.content)
         if (!isUserMsg && !cleanStreamText.trim()) {
@@ -196,6 +209,7 @@ export function ChatTimeline({
       }
 
       if (committed) {
+        if (committed.role === 'system' || committed.internal) return null
         const props = {
           id: committed.messageId || committed.id,
           content: committed.content,
@@ -366,6 +380,23 @@ export function ChatTimeline({
     if (item.type === 'correction') {
       const correction = correctionEvents[item.id]
       if (!correction) return null
+      if (!isAdmin) {
+        if (correction.correctionType === 'compaction') {
+          if (item.id !== firstCompactionTimelineId) return null
+          return (
+            <div
+              key={item.id}
+              data-testid="compaction-divider"
+              className="my-6 flex items-center gap-3 text-xs text-text-tertiary"
+            >
+              <div className="h-px flex-1 bg-border-subtle" />
+              <span>Earlier messages were summarised to keep this chat fast</span>
+              <div className="h-px flex-1 bg-border-subtle" />
+            </div>
+          )
+        }
+        return null
+      }
       return (
         <div key={item.id} className="mt-6">
           <CorrectionCard

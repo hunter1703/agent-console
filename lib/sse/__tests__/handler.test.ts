@@ -13,7 +13,7 @@
  * as a "replay" with the trailing counters shifted the way the backend actually shifts them —
  * and assert the second pass is a safe no-op rather than a duplicate or a state regression.
  */
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { AGUIEventHandler } from '../handler'
 import { useChatStore } from '../../store/chat'
 
@@ -304,5 +304,26 @@ describe('AGUIEventHandler replay safety', () => {
     })
 
     expect(useChatStore.getState().sessions[sessionId].isStreaming).toBe(false)
+  })
+
+  it('stores system role messages with internal=true without timeline items and ignores keep_alive silently (S4)', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const handler = new AGUIEventHandler()
+    send(handler, sessionId, { type: 'RUN_STARTED', runId: 'run-sys', threadId: sessionId, rawEvent: { author: 'social' } })
+
+    send(handler, sessionId, { type: 'TEXT_MESSAGE_START', messageId: 'sys-1', role: 'system', runId: 'run-sys' })
+    send(handler, sessionId, { type: 'TEXT_MESSAGE_CHUNK', messageId: 'sys-1', delta: 'Follow store policy #4' })
+    send(handler, sessionId, { type: 'TEXT_MESSAGE_END', messageId: 'sys-1', content: 'Follow store policy #4' })
+
+    send(handler, sessionId, { type: 'CUSTOM', name: 'keep_alive', value: { timestamp: Date.now() } })
+
+    const session = useChatStore.getState().sessions[sessionId]
+    const sysMsg = session.messages.find((m) => m.messageId === 'sys-1')
+    expect(sysMsg).toBeDefined()
+    expect(sysMsg?.internal).toBe(true)
+    expect(session.timeline.some((t) => t.id === 'sys-1')).toBe(false)
+    expect(session.connectionStatus).toBe('connected')
+    expect(warnSpy).not.toHaveBeenCalled()
+    warnSpy.mockRestore()
   })
 })

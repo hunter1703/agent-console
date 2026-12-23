@@ -45,6 +45,7 @@ import {
   isMessageUnsentEvent,
   isRejectedResponseEvent,
   isCompactionEvent,
+  isKeepAliveEvent,
   isReasoningStartEvent,
   isReasoningMessageStartEvent,
   isReasoningMessageChunkEvent,
@@ -353,18 +354,12 @@ export class AGUIEventHandler {
     chatStore.startStreamingMessage(messageId, role)
 
     const updates: any = { connectionStatus: 'connected' }
-    if (role !== 'user') updates.isStreaming = true
+    if (role !== 'user' && role !== 'system') updates.isStreaming = true
     chatStore.updateSession(sessionId, updates)
 
-    // Assistant/system text streams live, token by token, and needs a timeline slot right
-    // away so the reader watches it appear. A user message, by contrast, is always an echo
-    // of something the sender already said — the sender has their own optimistic local echo
-    // (added directly in app/chat/page.tsx when they hit send, with a temp-user-* id).
-    // Placing a SECOND timeline slot here, under the real id, before that echo has had a
-    // chance to reconcile against it in handleTextMessageEnd/addMessage, is exactly how the
-    // same message ends up rendered twice. So this is deferred to handleTextMessageEnd,
-    // once the final content is known and can be matched against the pending echo.
-    if (role !== 'user') {
+    // System messages are meant for the AI (e.g. scheduled instructions) — keep them
+    // buffered/stored with `internal: true`, without adding a user-visible timeline bubble.
+    if (role !== 'user' && role !== 'system') {
       chatStore.addTimelineItem(sessionId, { type: 'message', id: messageId, role: 'assistant', agentId: author })
     }
   }
@@ -392,7 +387,7 @@ export class AGUIEventHandler {
     // false again, since no RUN_FINISHED necessarily follows a replayed chunk. That kept
     // shouldReconnect() (lib/hooks/useSessionStream.ts) returning true forever, producing an
     // infinite reconnect loop against an already-finished session.
-    if (role !== 'user' && isActiveStream) updates.isStreaming = true
+    if (role !== 'user' && role !== 'system' && isActiveStream) updates.isStreaming = true
     chatStore.updateSession(sessionId, updates)
   }
 
@@ -418,6 +413,7 @@ export class AGUIEventHandler {
       const runId = streamingMessage.role === 'user'
         ? this.currentRunIds.get(sessionId)
         : undefined
+      const isInternal = streamingMessage.role === 'system'
 
       // Drain any attachments that arrived before this message was committed
       const pendingAttachments = chatStore.drainPendingAttachments(messageId)
@@ -428,6 +424,7 @@ export class AGUIEventHandler {
         sessionId,
         role: streamingMessage.role,
         content: finalContent,
+        ...(isInternal ? { internal: true } : {}),
         createdTime: eventTime,
         updatedTime: new Date().toISOString(),
         toolCalls: streamingMessage.toolCalls as any,
@@ -732,6 +729,10 @@ export class AGUIEventHandler {
         message: event.value.summary,
       })
       chatStore.addTimelineItem(sessionId, { type: 'correction', id: correctionId })
+    } else if (isKeepAliveEvent(event)) {
+      if (chatStore.sessions[sessionId]) {
+        chatStore.updateSession(sessionId, { connectionStatus: 'connected' })
+      }
     } else if (event.name === 'memory_saved' && ENABLE_MEMORY_PANEL) {
       const val = ((event as { value?: Record<string, unknown> }).value || {}) as Record<string, unknown>
       const memoryId = typeof val.memoryId === 'string' && val.memoryId ? val.memoryId : `mem-${Date.now()}`

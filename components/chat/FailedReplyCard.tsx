@@ -68,7 +68,7 @@ export function shouldShowFailedReplyCard({
         return true
       }
       const committed = messageById.get(item.id)
-      if (!committed) return false
+      if (!committed || committed.role === 'system' || committed.internal) return false
       const hasText = cleanMessageContent(committed.content || '').trim().length > 0
       const hasAttachments = Boolean(committed.attachments && committed.attachments.length > 0)
       return hasText || hasAttachments

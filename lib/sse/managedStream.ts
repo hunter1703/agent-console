@@ -29,7 +29,7 @@ export interface SessionStreamHandle {
   close(): void
 }
 
-export type ManagedStreamStatus = 'connected' | 'disconnected' | 'error'
+export type ManagedStreamStatus = 'connected' | 'connecting' | 'disconnected' | 'error'
 
 interface ManagedSessionStreamOptions {
   /** Raw SSE data payload for one event — feed straight into AGUIEventHandler.handleEvent. */
@@ -43,10 +43,13 @@ interface ManagedSessionStreamOptions {
    */
   liveOnly?: boolean
   maxAttempts?: number
+  /** Silence threshold before reconnecting (defaults to 45 seconds for backend keep_alive). */
+  inactivityTimeoutMs?: number
 }
 
 const BASE_DELAY_MS = 1000
 const MAX_DELAY_MS = 16000
+const DEFAULT_INACTIVITY_TIMEOUT_MS = 45000
 
 // Statuses that will never succeed on retry — the same request against the same URL will
 // fail the same way every time, so retrying just delays surfacing the real problem.
@@ -61,19 +64,29 @@ export function openManagedSessionStream(
   options: ManagedSessionStreamOptions
 ): SessionStreamHandle {
   const maxAttempts = options.maxAttempts ?? 5
+  const inactivityTimeoutMs = options.inactivityTimeoutMs ?? DEFAULT_INACTIVITY_TIMEOUT_MS
   const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080'
   let currentUrl = `${baseUrl}${conversationStreamPath(sessionId, { liveOnly: options.liveOnly })}`
 
   let closed = false
   let attempt = 0
   let retryTimer: ReturnType<typeof setTimeout> | null = null
+  let inactivityTimer: ReturnType<typeof setTimeout> | null = null
   let abortController: AbortController | null = null
   let readyState: number = READY_STATE.CONNECTING
 
-  const scheduleRetryOrFail = () => {
+  const clearInactivityTimer = () => {
+    if (inactivityTimer) {
+      clearTimeout(inactivityTimer)
+      inactivityTimer = null
+    }
+  }
+
+  const scheduleRetryOrFail = (forceReconnect = false) => {
+    clearInactivityTimer()
     readyState = READY_STATE.CLOSED
-    options.onStatusChange('disconnected')
-    if (!options.shouldReconnect()) {
+    options.onStatusChange(forceReconnect ? 'connecting' : 'disconnected')
+    if (!forceReconnect && !options.shouldReconnect()) {
       return
     }
     if (attempt >= maxAttempts) {
@@ -87,9 +100,21 @@ export function openManagedSessionStream(
 
   const connect = () => {
     if (closed) return
+    clearInactivityTimer()
     readyState = READY_STATE.CONNECTING
     const controller = new AbortController()
     abortController = controller
+    let timedOut = false
+
+    const resetInactivityTimer = () => {
+      clearInactivityTimer()
+      inactivityTimer = setTimeout(() => {
+        if (closed || controller.signal.aborted) return
+        timedOut = true
+        controller.abort()
+        scheduleRetryOrFail(true)
+      }, inactivityTimeoutMs)
+    }
 
     void (async () => {
       try {
@@ -99,7 +124,7 @@ export function openManagedSessionStream(
           { signal: controller.signal, credentials: 'include' }
         )
         currentUrl = url
-        if (closed) return
+        if (closed || timedOut) return
 
         if (!response.ok || !response.body) {
           if (TERMINAL_HTTP_STATUSES.has(response.status)) {
@@ -115,19 +140,23 @@ export function openManagedSessionStream(
         readyState = READY_STATE.OPEN
         attempt = 0
         options.onStatusChange('connected')
+        resetInactivityTimer()
 
         const { createAGUIStream } = await import('./streaming')
         const stream = await createAGUIStream(response.body)
         for await (const update of stream) {
-          if (closed) return
+          if (closed || timedOut) return
           if (update.done) break
-          if (update.rawData) options.onEvent(update.rawData)
+          if (update.rawData) {
+            resetInactivityTimer()
+            options.onEvent(update.rawData)
+          }
         }
 
-        if (closed) return
+        if (closed || timedOut) return
         scheduleRetryOrFail()
-      } catch (err) {
-        if (closed || controller.signal.aborted) return
+      } catch {
+        if (closed || timedOut || controller.signal.aborted) return
         scheduleRetryOrFail()
       }
     })()
@@ -145,6 +174,7 @@ export function openManagedSessionStream(
     close() {
       closed = true
       readyState = READY_STATE.CLOSED
+      clearInactivityTimer()
       if (retryTimer) clearTimeout(retryTimer)
       abortController?.abort()
     },

@@ -184,4 +184,89 @@ describe('ChatHeader and ChatTimeline helpers', () => {
     expect(screen.queryByRole('button', { name: 'Make shorter' })).not.toBeInTheDocument()
     expect(screen.queryByText('Web Research')).not.toBeInTheDocument()
   })
+
+  it('hides system, correction, and rejected_response items for non-admins and renders one quiet compaction divider (S4)', () => {
+    const scrollRef = createRef<HTMLDivElement>()
+    const systemMsg = {
+      id: 'sys-1',
+      messageId: 'sys-1',
+      sessionId: 's1',
+      role: 'system' as const,
+      internal: true,
+      content: 'Internal scheduled prompt note',
+      createdTime: '2026-12-23T10:00:00Z',
+      updatedTime: '2026-12-23T10:00:00Z',
+    }
+    const baseProps = {
+      timeline: [
+        { type: 'message' as const, id: 'sys-1', role: 'assistant' as const },
+        { type: 'correction' as const, id: 'corr-1' },
+        { type: 'correction' as const, id: 'rej-1' },
+        { type: 'correction' as const, id: 'comp-1' },
+        { type: 'correction' as const, id: 'comp-2' },
+      ],
+      streamingMessages: {},
+      messageById: new Map([['sys-1', systemMsg]]),
+      activeToolCalls: {},
+      activePlan: null,
+      interruptsMap: new Map(),
+      correctionEvents: {
+        'corr-1': {
+          correctionId: 'corr-1',
+          correctionType: 'violation',
+          code: 'POLICY',
+          message: 'Internal guardrail fired',
+          timestamp: Date.now(),
+        },
+        'rej-1': {
+          correctionId: 'rej-1',
+          correctionType: 'rejected_response',
+          code: 'rejected_response',
+          message: 'Draft rejected by checker',
+          timestamp: Date.now(),
+        },
+        'comp-1': {
+          correctionId: 'comp-1',
+          correctionType: 'compaction',
+          code: 'compaction',
+          message: 'Long internal summary #1',
+          timestamp: Date.now(),
+        },
+        'comp-2': {
+          correctionId: 'comp-2',
+          correctionType: 'compaction',
+          code: 'compaction',
+          message: 'Long internal summary #2',
+          timestamp: Date.now(),
+        },
+      },
+      queuedMessageIds: [],
+      isStreaming: false,
+      isSending: false,
+      scrollContainerRef: scrollRef,
+      resolveAgentName: () => 'Assistant',
+      onUnsendMessage: vi.fn(),
+      onRollbackMessage: vi.fn(),
+      onDismissCorrection: vi.fn(),
+    }
+
+    const { rerender } = render(<ChatTimeline {...baseProps} />)
+
+    expect(screen.queryByText('Internal scheduled prompt note')).not.toBeInTheDocument()
+    expect(screen.queryByText('Internal guardrail fired')).not.toBeInTheDocument()
+    expect(screen.queryByText('Draft rejected by checker')).not.toBeInTheDocument()
+    expect(screen.queryByText('Long internal summary #1')).not.toBeInTheDocument()
+    expect(screen.getAllByTestId('compaction-divider')).toHaveLength(1)
+    expect(screen.getByTestId('compaction-divider')).toHaveTextContent(
+      'Earlier messages were summarised to keep this chat fast'
+    )
+
+    // Admin sees full correction / compaction cards
+    useAuthStore.setState({ roleIds: ['admin'] })
+    rerender(<ChatTimeline {...baseProps} />)
+    expect(screen.getByText('Internal guardrail fired')).toBeInTheDocument()
+    expect(screen.getByText('Draft rejected by checker')).toBeInTheDocument()
+    expect(screen.getByText('Long internal summary #1')).toBeInTheDocument()
+    expect(screen.queryByTestId('compaction-divider')).not.toBeInTheDocument()
+  })
 })
