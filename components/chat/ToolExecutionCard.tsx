@@ -46,8 +46,8 @@ import { KnowledgeToolCard, isKnowledgeTool } from './KnowledgeToolCard'
 export interface ToolExecutionProps {
   toolCallId: string
   toolName: string
-  parameters: Record<string, any>
-  result?: Record<string, any>
+  parameters: Record<string, unknown>
+  result?: Record<string, unknown>
   status: 'pending' | 'running' | 'completed' | 'failed' | 'awaiting_interrupt'
   timestamp: Date
   duration?: number // Duration in seconds
@@ -112,8 +112,53 @@ const ToolExecutionCardComponent = function ToolExecutionCard({
   agentName,
   className,
 }: ToolExecutionProps) {
+  const isKnowledge = isKnowledgeTool(toolName, parameters, result)
+  const isWebSearch = !isKnowledge && isWebSearchTool(toolName, parameters, result)
+
+  const [viewMode, setViewMode] = useState<'visual' | 'raw'>('visual')
+  const [isParamsCopied, setIsParamsCopied] = useState(false)
+  const [isResultCopied, setIsResultCopied] = useState(false)
+  const [isExpanded, setIsExpanded] = useState(false)
+  const [elapsedTime, setElapsedTime] = useState(0)
+  const { shouldAnimate } = useReducedMotion()
+
+  // Live timer for running tools
+  useEffect(() => {
+    if (!isKnowledge && !isWebSearch && (status === 'running' || status === 'pending')) {
+      const startTime = Date.now()
+      const interval = setInterval(() => {
+        setElapsedTime((Date.now() - startTime) / 1000)
+      }, 100)
+      return () => clearInterval(interval)
+    }
+  }, [isKnowledge, isWebSearch, status])
+
+  // Parse result text content if present
+  const resultContentText = useMemo(() => {
+    if (!result) return null
+    if (typeof result === 'string') return result
+    if (typeof result.content === 'string') {
+      try {
+        const parsed = JSON.parse(result.content)
+        if (typeof parsed === 'string') return parsed
+        if (parsed.message) return parsed.message
+        if (parsed.output) return parsed.output
+        if (parsed.text) return parsed.text
+      } catch {
+        return result.content.replace(/\r\n/g, '\n').replace(/\r/g, '\n')
+      }
+    }
+    if (typeof result.text === 'string') return result.text.replace(/\r\n/g, '\n')
+    if (typeof result.output === 'string') return result.output.replace(/\r\n/g, '\n')
+    if (typeof result.stdout === 'string') return result.stdout.replace(/\r\n/g, '\n')
+    if (typeof result.message === 'string') return result.message.replace(/\r\n/g, '\n')
+    return null
+  }, [result])
+
+  const paramEntries = useMemo(() => Object.entries(parameters || {}), [parameters])
+
   // If this tool call is a knowledge source reading or document query, render KnowledgeToolCard
-  if (isKnowledgeTool(toolName, parameters, result)) {
+  if (isKnowledge) {
     return (
       <KnowledgeToolCard
         toolCallId={toolCallId}
@@ -130,7 +175,7 @@ const ToolExecutionCardComponent = function ToolExecutionCard({
   }
 
   // If this tool call is a web search / grounding operation, render the specialized WebSearchToolCard
-  if (isWebSearchTool(toolName, parameters, result)) {
+  if (isWebSearch) {
     return (
       <WebSearchToolCard
         toolCallId={toolCallId}
@@ -145,13 +190,6 @@ const ToolExecutionCardComponent = function ToolExecutionCard({
       />
     )
   }
-
-  const [viewMode, setViewMode] = useState<'visual' | 'raw'>('visual')
-  const [isParamsCopied, setIsParamsCopied] = useState(false)
-  const [isResultCopied, setIsResultCopied] = useState(false)
-  const [isExpanded, setIsExpanded] = useState(false)
-  const [elapsedTime, setElapsedTime] = useState(0)
-  const { shouldAnimate } = useReducedMotion()
 
   // Get tool config with fallback - ensure we always have a valid config
   const getConfigSafely = () => {
@@ -177,17 +215,6 @@ const ToolExecutionCardComponent = function ToolExecutionCard({
 
   const config = getConfigSafely()
   const Icon = config?.icon || Clock
-
-  // Live timer for running tools
-  useEffect(() => {
-    if (status === 'running' || status === 'pending') {
-      const startTime = Date.now()
-      const interval = setInterval(() => {
-        setElapsedTime((Date.now() - startTime) / 1000)
-      }, 100)
-      return () => clearInterval(interval)
-    }
-  }, [status])
 
   // Status badge configuration
   const statusConfig = {
@@ -271,30 +298,7 @@ const ToolExecutionCardComponent = function ToolExecutionCard({
     }
   }
 
-  // Parse result text content if present
-  const resultContentText = useMemo(() => {
-    if (!result) return null
-    if (typeof result === 'string') return result
-    if (typeof result.content === 'string') {
-      try {
-        const parsed = JSON.parse(result.content)
-        if (typeof parsed === 'string') return parsed
-        if (parsed.message) return parsed.message
-        if (parsed.output) return parsed.output
-        if (parsed.text) return parsed.text
-      } catch {
-        return result.content.replace(/\r\n/g, '\n').replace(/\r/g, '\n')
-      }
-    }
-    if (typeof result.text === 'string') return result.text.replace(/\r\n/g, '\n')
-    if (typeof result.output === 'string') return result.output.replace(/\r\n/g, '\n')
-    if (typeof result.stdout === 'string') return result.stdout.replace(/\r\n/g, '\n')
-    if (typeof result.message === 'string') return result.message.replace(/\r\n/g, '\n')
-    return null
-  }, [result])
-
   const hasParameters = parameters && Object.keys(parameters).length > 0
-  const paramEntries = useMemo(() => Object.entries(parameters || {}), [parameters])
 
   // Extract notable parameters
   const promptParam = parameters?.prompt || parameters?.message || parameters?.instruction || parameters?.query
@@ -433,7 +437,7 @@ const ToolExecutionCardComponent = function ToolExecutionCard({
             {hasParameters && (
               <div data-testid="tool-arguments" className="space-y-2">
                 {/* Specific Highlight: Agent ID */}
-                {agentIdParam && (
+                {Boolean(agentIdParam) && (
                   <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface/80 border border-border-subtle">
                     <Bot size={14} className="text-purple-400" />
                     <span className="text-[11px] text-text-tertiary font-medium">Target Agent:</span>
@@ -444,7 +448,7 @@ const ToolExecutionCardComponent = function ToolExecutionCard({
                 )}
 
                 {/* Specific Highlight: Session ID */}
-                {sessionIdParam && (
+                {Boolean(sessionIdParam) && (
                   <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface/80 border border-border-subtle">
                     <GitBranch size={14} className="text-blue-400" />
                     <span className="text-[11px] text-text-tertiary font-medium">Session ID:</span>
@@ -455,7 +459,7 @@ const ToolExecutionCardComponent = function ToolExecutionCard({
                 )}
 
                 {/* Specific Highlight: Terminal Command */}
-                {commandParam && (
+                {Boolean(commandParam) && (
                   <div className="rounded-lg bg-surface/90 border border-border-subtle p-2.5">
                     <div className="flex items-center gap-1.5 text-[11px] text-text-tertiary mb-1 font-mono">
                       <Terminal size={13} className="text-emerald-400" />
@@ -468,7 +472,7 @@ const ToolExecutionCardComponent = function ToolExecutionCard({
                 )}
 
                 {/* Specific Highlight: Prompt / Message preview */}
-                {promptParam && typeof promptParam === 'string' && (
+                {typeof promptParam === 'string' && promptParam.length > 0 && (
                   <div className="rounded-lg bg-surface/80 border border-border-subtle p-3">
                     <div className="text-[11px] font-medium text-text-tertiary mb-1 flex items-center gap-1.5">
                       <MessageSquare size={13} />
@@ -515,7 +519,7 @@ const ToolExecutionCardComponent = function ToolExecutionCard({
                 </div>
 
                 {/* Child session ID confirmation card */}
-                {result.child_session_id && (
+                {Boolean(result.child_session_id) && (
                   <div className="p-3 rounded-lg bg-surface border border-purple-500/30 flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <div className="p-1 rounded bg-purple-500/10 text-purple-400">
@@ -526,7 +530,7 @@ const ToolExecutionCardComponent = function ToolExecutionCard({
                           Child Agent Session Started
                         </div>
                         <div className="text-[11px] font-mono text-text-tertiary">
-                          {result.child_session_id}
+                          {String(result.child_session_id)}
                         </div>
                       </div>
                     </div>

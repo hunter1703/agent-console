@@ -1,9 +1,25 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-// Dummy refraction hook since RefractionProvider doesn't exist
-const useRefraction = () => null as any
 import type { GlassType, GlassIntensity } from '@/lib/liquid-glass/types'
+
+interface RefractionEngine {
+  registerLayer: (
+    id: string,
+    zIndex: number,
+    element: HTMLElement,
+    options: {
+      type: GlassType
+      intensity: GlassIntensity
+      refraction: number
+      dispersion: number
+    }
+  ) => void
+  unregisterLayer: (id: string) => void
+}
+
+// Dummy refraction hook since RefractionProvider doesn't exist
+const useRefraction = (): RefractionEngine | null => null
 
 export interface GlassLayerOptions {
   /**

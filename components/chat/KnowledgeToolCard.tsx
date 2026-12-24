@@ -47,8 +47,8 @@ import { useReducedMotion } from '@/lib/hooks/useReducedMotion'
 export interface KnowledgeToolProps {
   toolCallId: string
   toolName: string
-  parameters: Record<string, any>
-  result?: Record<string, any>
+  parameters: Record<string, unknown>
+  result?: Record<string, unknown>
   status: 'pending' | 'running' | 'completed' | 'failed' | 'awaiting_interrupt'
   timestamp: Date
   duration?: number
@@ -59,7 +59,11 @@ export interface KnowledgeToolProps {
 /**
  * Check whether a tool call represents a knowledge-reading or document-retrieval operation
  */
-export function isKnowledgeTool(toolName?: string, parameters?: any, result?: any): boolean {
+export function isKnowledgeTool(
+  toolName?: string,
+  parameters?: Record<string, unknown>,
+  result?: Record<string, unknown>
+): boolean {
   const name = (toolName || '').toLowerCase()
   if (
     name.includes('knowledge') ||
@@ -100,7 +104,7 @@ export function isKnowledgeTool(toolName?: string, parameters?: any, result?: an
 /**
  * Helper to extract clean document title and filename
  */
-function extractDocMeta(parameters: Record<string, any>, result?: Record<string, any>): {
+function extractDocMeta(parameters: Record<string, unknown>, result?: Record<string, unknown>): {
   title: string
   sourceId: string
   fileName?: string
@@ -115,9 +119,12 @@ function extractDocMeta(parameters: Record<string, any>, result?: Record<string,
   const source = parameters?.source || parameters?.source_id || parameters?.id || parameters?.name || 'Knowledge Source'
   const sourceId = typeof source === 'string' ? source : String(source)
 
-  let mimeType = result?.mime_type || result?.mimeType || parameters?.mime_type
-  let encoding = result?.encoding || parameters?.encoding
-  let status = result?.status || (result ? 'success' : undefined)
+  const mimeTypeRaw = result?.mime_type ?? result?.mimeType ?? parameters?.mime_type
+  const mimeType = typeof mimeTypeRaw === 'string' ? mimeTypeRaw : undefined
+  const encodingRaw = result?.encoding ?? parameters?.encoding
+  const encoding = typeof encodingRaw === 'string' ? encodingRaw : undefined
+  const statusRaw = result?.status ?? (result ? 'success' : undefined)
+  const status = typeof statusRaw === 'string' ? statusRaw : undefined
 
   // Try to find filename mentioned in result content or source
   let fileName: string | undefined
@@ -172,20 +179,20 @@ export interface ParsedKnowledgeChunk {
  * Unwraps JSON strings, extracts chunks/documents/articles, sorts by index,
  * and formats clean, human-readable text.
  */
-export function parseKnowledgeContent(rawResult?: Record<string, any>): {
+export function parseKnowledgeContent(rawResult?: Record<string, unknown>): {
   chunks: ParsedKnowledgeChunk[]
   fullText: string
 } {
   if (!rawResult) return { chunks: [], fullText: '' }
 
-  let data: any = rawResult
+  let data: Record<string, unknown> = rawResult
 
   // 1. If result.content or result.data is a stringified JSON object, parse it
   if (typeof rawResult.content === 'string') {
     const trimmed = rawResult.content.trim()
     if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
       try {
-        data = JSON.parse(trimmed)
+        data = JSON.parse(trimmed) as Record<string, unknown>
       } catch {
         // keep as string
       }
@@ -194,7 +201,7 @@ export function parseKnowledgeContent(rawResult?: Record<string, any>): {
     const trimmed = rawResult.data.trim()
     if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
       try {
-        data = JSON.parse(trimmed)
+        data = JSON.parse(trimmed) as Record<string, unknown>
       } catch {
         // keep
       }
@@ -203,9 +210,9 @@ export function parseKnowledgeContent(rawResult?: Record<string, any>): {
 
   // Handle nested wraps like { result: { ... } } or { data: { ... } }
   if (data?.result && typeof data.result === 'object') {
-    data = data.result
+    data = data.result as Record<string, unknown>
   } else if (data?.data && typeof data.data === 'object' && !Array.isArray(data.data)) {
-    data = data.data
+    data = data.data as Record<string, unknown>
   }
 
   // Pattern A: Chunks array (from knowledge storage / file uploads)
@@ -218,13 +225,30 @@ export function parseKnowledgeContent(rawResult?: Record<string, any>): {
     data?.matches
 
   if (Array.isArray(chunkList) && chunkList.length > 0) {
+    type ChunkEntry = string | {
+      id?: string
+      title?: string
+      name?: string
+      text?: string
+      content?: string
+      snippet?: string
+      description?: string
+      chunkIndex?: number
+      chunkStart?: number
+      chunkEnd?: number
+    }
+    const typedChunkList = chunkList as ChunkEntry[]
     // If it has chunkIndex, sort chronologically / by document position
     const sorted = Array.isArray(data.chunks)
-      ? chunkList.slice().sort((a: any, b: any) => (a.chunkIndex ?? 0) - (b.chunkIndex ?? 0))
-      : chunkList
+      ? typedChunkList.slice().sort((a, b) => {
+          const idxA = typeof a === 'object' && a !== null ? (a.chunkIndex ?? 0) : 0
+          const idxB = typeof b === 'object' && b !== null ? (b.chunkIndex ?? 0) : 0
+          return idxA - idxB
+        })
+      : typedChunkList
 
     const parsedChunks: ParsedKnowledgeChunk[] = []
-    sorted.forEach((item: any, idx: number) => {
+    sorted.forEach((item, idx) => {
       if (typeof item === 'string') {
         const text = item.replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim()
         if (text) {

@@ -115,7 +115,8 @@ export function useChatController() {
 
   const [inputValue, setInputValue] = useState('')
   const [isSending, setIsSending] = useState(false)
-  const [isStopping, setIsStopping] = useState(false)
+  const [stopPending, setStopPending] = useState(false)
+  const isStopping = stopPending && (isStreaming || isSending)
   const [stopSupported, setStopSupported] = useState(() => isConversationStopSupported())
   const sendingRef = useRef(false)
   const sendGenerationRef = useRef(0)
@@ -129,16 +130,13 @@ export function useChatController() {
     }
   }, [])
 
-  // Once the run finishes (via RUN_FINISHED, RUN_ERROR, or quiet timeout), clear Stopping…
+  // Once the run finishes (via RUN_FINISHED, RUN_ERROR, or quiet timeout), clear any quiet timer
   useEffect(() => {
-    if (!isStreaming && !isSending && isStopping) {
-      setIsStopping(false)
-      if (stopQuietTimerRef.current) {
-        clearTimeout(stopQuietTimerRef.current)
-        stopQuietTimerRef.current = null
-      }
+    if (!isStreaming && !isSending && stopQuietTimerRef.current) {
+      clearTimeout(stopQuietTimerRef.current)
+      stopQuietTimerRef.current = null
     }
-  }, [isStreaming, isSending, isStopping])
+  }, [isStreaming, isSending])
 
   // Sidebar state
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
@@ -259,6 +257,7 @@ export function useChatController() {
 
     try {
       if (!isQueueingFollowUp) {
+        setStopPending(false)
         setIsSending(true)
       }
 
@@ -500,7 +499,7 @@ export function useChatController() {
     }
 
     setIsSending(false)
-    setIsStopping(false)
+    setStopPending(false)
     sendingRef.current = false
     chatStore.setInputDisabled(false)
   }
@@ -519,7 +518,7 @@ export function useChatController() {
       userStoppedRun: true,
       lastRunFailed: false,
     })
-    setIsStopping(true)
+    setStopPending(true)
 
     try {
       await stopConversation(targetId)
@@ -536,7 +535,7 @@ export function useChatController() {
           lastRunFailed: false,
         })
         setIsSending(false)
-        setIsStopping(false)
+        setStopPending(false)
         sendingRef.current = false
         store.setInputDisabled(false)
       }, 5000)
@@ -548,7 +547,7 @@ export function useChatController() {
         setStopSupported(false)
         finishLocalStop(targetId)
       } else {
-        setIsStopping(false)
+        setStopPending(false)
         error('Could not stop right now', 'Please try again in a moment.')
       }
     }

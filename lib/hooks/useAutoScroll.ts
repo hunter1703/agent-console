@@ -24,7 +24,7 @@ interface UseAutoScrollOptions {
   /**
    * Dependencies that trigger auto-scroll
    */
-  dependencies?: any[]
+  dependencies?: unknown[]
 
   /**
    * Set to false when something else owns scroll-to-bottom for this container (e.g. a

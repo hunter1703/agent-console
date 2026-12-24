@@ -42,7 +42,7 @@ describe('useMediaQuery', () => {
   })
 
   it('should update when media query changes', () => {
-    let listener: ((e: any) => void) | null = null
+    let listener: ((e: { matches: boolean }) => void) | null = null
     
     window.matchMedia = vi.fn().mockImplementation((query) => ({
       matches: false,

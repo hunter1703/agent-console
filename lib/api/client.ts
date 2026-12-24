@@ -13,7 +13,7 @@ export class APIError extends Error {
   constructor(
     message: string,
     public status: number,
-    public details?: any,
+    public details?: unknown,
     code?: string
   ) {
     super(message);
@@ -211,7 +211,7 @@ export async function get<T>(endpoint: string, options: FetchOptions = {}): Prom
  */
 export async function post<T>(
   endpoint: string,
-  data?: any,
+  data?: unknown,
   options: FetchOptions = {}
 ): Promise<T> {
   return apiCall<T>(endpoint, {
@@ -226,7 +226,7 @@ export async function post<T>(
  */
 export async function put<T>(
   endpoint: string,
-  data?: any,
+  data?: unknown,
   options: FetchOptions = {}
 ): Promise<T> {
   return apiCall<T>(endpoint, {
@@ -251,7 +251,7 @@ export async function del<T>(endpoint: string, options: FetchOptions = {}): Prom
  */
 export async function patch<T>(
   endpoint: string,
-  data?: any,
+  data?: unknown,
   options: FetchOptions = {}
 ): Promise<T> {
   return apiCall<T>(endpoint, {
@@ -273,4 +273,4 @@ export const apiClient = {
   patch,
 };
 
-export interface RequestOptions extends FetchOptions {}
+export type RequestOptions = FetchOptions;

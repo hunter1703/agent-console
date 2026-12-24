@@ -44,8 +44,8 @@ import { isKnowledgeTool } from './KnowledgeToolCard'
 export interface WebSearchToolProps {
   toolCallId: string
   toolName: string
-  parameters: Record<string, any>
-  result?: Record<string, any>
+  parameters: Record<string, unknown>
+  result?: Record<string, unknown>
   status: 'pending' | 'running' | 'completed' | 'failed' | 'awaiting_interrupt'
   timestamp: Date
   duration?: number
@@ -63,10 +63,66 @@ export interface ParsedSearchItem {
   badges?: string[]
 }
 
+interface SearchResultEntry {
+  url?: string
+  link?: string
+  href?: string
+  uri?: string
+  title?: string
+  name?: string
+  snippet?: string
+  description?: string
+  content?: string
+  text?: string
+  age?: string
+  date?: string
+  source?: unknown
+  web?: {
+    uri?: string
+    url?: string
+    title?: string
+    snippet?: string
+    content?: string
+    text?: string
+  }
+}
+
+interface SearchPayloadRecord {
+  content?: unknown
+  grounding?: { generic?: Array<SearchResultEntry & { snippets?: unknown[] }> }
+  generic?: Array<SearchResultEntry & { snippets?: unknown[] }>
+  result?: SearchPayloadRecord
+  data?: SearchPayloadRecord | SearchResultEntry[]
+  response?: SearchPayloadRecord
+  groundingMetadata?: { groundingChunks?: SearchResultEntry[] }
+  grounding_chunks?: SearchResultEntry[]
+  web?: { results?: Array<SearchResultEntry | string> }
+  results?: Array<SearchResultEntry | string>
+  search_results?: Array<SearchResultEntry | string>
+  organic_results?: Array<SearchResultEntry | string>
+  items?: Array<SearchResultEntry | string>
+  sources?: Array<SearchResultEntry | string>
+  hits?: Array<SearchResultEntry | string>
+  documents?: Array<SearchResultEntry | string>
+  passages?: Array<SearchResultEntry | string>
+  snippets?: Array<SearchResultEntry | string>
+  answer?: unknown
+  text?: unknown
+  summary?: unknown
+  synthesis?: unknown
+  overview?: unknown
+  output?: unknown
+  message?: unknown
+}
+
 /**
  * Check whether a tool call or result corresponds to a web search or grounding action
  */
-export function isWebSearchTool(toolName?: string, parameters?: any, result?: any): boolean {
+export function isWebSearchTool(
+  toolName?: string,
+  parameters?: Record<string, unknown>,
+  result?: Record<string, unknown>
+): boolean {
   const name = (toolName || '').toLowerCase()
 
   // Knowledge base and document operations are handled by KnowledgeToolCard, not web search
@@ -94,10 +150,10 @@ export function isWebSearchTool(toolName?: string, parameters?: any, result?: an
   // Check result structure for grounding / search signatures
   if (result) {
     const raw = result.content
-    let parsed = result
+    let parsed: SearchPayloadRecord = result as SearchPayloadRecord
     if (typeof raw === 'string') {
       try {
-        parsed = JSON.parse(raw)
+        parsed = JSON.parse(raw) as SearchPayloadRecord
       } catch {
         // ignore
       }
@@ -162,13 +218,13 @@ function extractDomain(url?: string): { domain: string; favicon: string } | null
 /**
  * Parse any raw result into structured search items across any search engine format
  */
-function parseSearchResults(rawResult?: Record<string, any>): ParsedSearchItem[] {
+function parseSearchResults(rawResult?: Record<string, unknown>): ParsedSearchItem[] {
   if (!rawResult) return []
 
-  let data: any = rawResult
+  let data: SearchPayloadRecord | Array<SearchResultEntry | string> = rawResult as SearchPayloadRecord
   if (typeof rawResult.content === 'string') {
     try {
-      data = JSON.parse(rawResult.content)
+      data = JSON.parse(rawResult.content) as SearchPayloadRecord | Array<SearchResultEntry | string>
     } catch {
       // If it's a plain string result, display cleanly as a search response
       return [
@@ -182,18 +238,20 @@ function parseSearchResults(rawResult?: Record<string, any>): ParsedSearchItem[]
   }
 
   // Handle nested wraps like { result: { ... } } or { data: { ... } } or { response: { ... } }
-  if (data?.result && typeof data.result === 'object') {
-    data = data.result
-  } else if (data?.data && typeof data.data === 'object' && !Array.isArray(data.data)) {
-    data = data.data
-  } else if (data?.response && typeof data.response === 'object' && !Array.isArray(data.response)) {
-    data = data.response
+  if (!Array.isArray(data)) {
+    if (data?.result && typeof data.result === 'object') {
+      data = data.result
+    } else if (data?.data && typeof data.data === 'object' && !Array.isArray(data.data)) {
+      data = data.data
+    } else if (data?.response && typeof data.response === 'object' && !Array.isArray(data.response)) {
+      data = data.response
+    }
   }
 
   // Pattern 1: Direct Array of results
   if (Array.isArray(data)) {
     if (data.length === 0) return []
-    return data.map((item: any, idx: number) => {
+    return data.map((item, idx) => {
       if (typeof item === 'string') {
         return parseSnippetText(item, idx + 1)
       }
@@ -208,7 +266,7 @@ function parseSearchResults(rawResult?: Record<string, any>): ParsedSearchItem[]
         url,
         domain: domainInfo?.domain,
         favicon: domainInfo?.favicon,
-        badges: item.age || item.date ? [item.age || item.date] : undefined,
+        badges: item.age || item.date ? [String(item.age || item.date)] : undefined,
       }
     })
   }
@@ -230,7 +288,7 @@ function parseSearchResults(rawResult?: Record<string, any>): ParsedSearchItem[]
         }
       } else if (group.snippet || group.text || group.content) {
         index++
-        const text = group.snippet || group.text || group.content
+        const text = group.snippet || group.text || group.content || ''
         items.push(parseSnippetText(text, index, groupUrl, groupTitle))
       }
     }
@@ -240,7 +298,7 @@ function parseSearchResults(rawResult?: Record<string, any>): ParsedSearchItem[]
   // Pattern 3: Google Gemini Grounding chunks format (groundingMetadata.groundingChunks)
   const groundingChunks = data?.groundingMetadata?.groundingChunks || data?.grounding_chunks
   if (Array.isArray(groundingChunks) && groundingChunks.length > 0) {
-    return groundingChunks.map((chunk: any, idx: number) => {
+    return groundingChunks.map((chunk, idx) => {
       const web = chunk.web || chunk
       const url = web.uri || web.url
       const domainInfo = extractDomain(url)
@@ -267,7 +325,7 @@ function parseSearchResults(rawResult?: Record<string, any>): ParsedSearchItem[]
     data?.documents ||
     data?.passages
   if (Array.isArray(webResults) && webResults.length > 0) {
-    return webResults.map((item: any, idx: number) => {
+    return webResults.map((item, idx) => {
       if (typeof item === 'string') {
         return parseSnippetText(item, idx + 1)
       }
@@ -294,7 +352,7 @@ function parseSearchResults(rawResult?: Record<string, any>): ParsedSearchItem[]
 
   // Pattern 5: Direct snippets array { snippets: [ "..." ] }
   if (Array.isArray(data?.snippets) && data.snippets.length > 0) {
-    return data.snippets.map((snip: any, idx: number) => {
+    return data.snippets.map((snip, idx) => {
       if (typeof snip === 'string') {
         return parseSnippetText(snip, idx + 1)
       }

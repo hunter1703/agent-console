@@ -189,8 +189,8 @@ export interface Message extends BaseEntity {
   toolCalls?: ToolCall[]
   reasoning?: ReasoningBlock[]
   interrupts?: Interrupt[]
-  files?: any[]
-  sources?: any[]
+  files?: unknown[]
+  sources?: unknown[]
   attachments?: MessageAttachment[]
 }
 

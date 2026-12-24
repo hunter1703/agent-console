@@ -26,6 +26,23 @@ import {
   TOKEN_USAGE_META_TYPE,
   type MetaEvent,
   type TokenUsagePayload,
+  type CustomEvent,
+  type RunStartedEvent,
+  type RunFinishedEvent,
+  type RunErrorEvent,
+  type TextMessageStartEvent,
+  type TextMessageChunkEvent,
+  type TextMessageEndEvent,
+  type ToolCallStartEvent,
+  type ToolCallArgsEvent,
+  type ToolCallEndEvent,
+  type ToolCallResultEvent,
+  type ReasoningStartEvent,
+  type ReasoningMessageStartEvent,
+  type ReasoningMessageChunkEvent,
+  type ReasoningMessageContentEvent,
+  type ReasoningMessageEndEvent,
+  type ReasoningEndEvent,
   isRunStartedEvent,
   isRunFinishedEvent,
   isRunErrorEvent,
@@ -56,10 +73,12 @@ import {
   isStandardToolCall
 } from './events'
 
-import { useChatStore } from '../store/chat'
+import { useChatStore, type ActiveToolCall, type ChatSession } from '../store/chat'
 import { useInterruptStore } from '../stores/interruptStore'
 import { useMemoryNoticeStore } from '../stores/memoryNoticeStore'
 import { ENABLE_MEMORY_API, ENABLE_MEMORY_PANEL, saveMemory } from '../api/memory'
+import type { ToolCall, ToolCallResult } from '../api/types'
+import type { TaskStatus } from '@/types/planning'
 import { canonicalStreamId } from './id'
 import { cleanMessageContent } from '../utils'
 
@@ -195,11 +214,11 @@ export class AGUIEventHandler {
     } else if (isReasoningEndEvent(event)) {
       this.handleReasoningEnd(event, sessionId)
     } else if (event.type === 'CUSTOM') {
-      this.handleCustomEvent(event as any, sessionId)
+      this.handleCustomEvent(event as CustomEvent, sessionId)
     } else if (isMetaEvent(event)) {
       this.handleMetaEvent(event, sessionId)
     } else {
-      console.warn('Unknown AGUI event type:', (event as any).type)
+      console.warn('Unknown AGUI event type:', (event as { type?: unknown }).type)
     }
   }
 
@@ -209,7 +228,7 @@ export class AGUIEventHandler {
     }
   }
 
-  private handleRunStarted(event: any, sessionId: string): void {
+  private handleRunStarted(event: RunStartedEvent, sessionId: string): void {
     if (!isRunStartedEvent(event)) return
 
     // Use the provided sessionId instead of event.threadId
@@ -225,24 +244,29 @@ export class AGUIEventHandler {
     }
 
     if (!existingSession) {
+      const now = new Date().toISOString()
       chatStore.addSession({
+        id: sessionId,
+        name: 'New chat',
         sessionId,
-        agentId: runAgentId,
+        agentId: runAgentId || '',
         messages: [],
         isStreaming: runAgentId !== 'user',
         lastRunFailed: false,
         lastRunError: undefined,
         userStoppedRun: false,
         connectionStatus: 'connected',
-        lastActivity: new Date().toISOString(),
+        messageCount: 0,
+        createdTime: now,
+        updatedTime: now,
+        lastActivity: now,
         toolCalls: {},
-        interrupts: {},
         corrections: {},
         activePlan: null,
         timeline: [],
-      } as any)
+      })
     } else {
-      const updates: any = { connectionStatus: 'connected' }
+      const updates: Partial<ChatSession> = { connectionStatus: 'connected' }
       if (!event.parentRunId) {
         updates.lastRunFailed = false
         updates.lastRunError = undefined
@@ -264,7 +288,7 @@ export class AGUIEventHandler {
     }
   }
 
-  private handleRunFinished(event: any, sessionId: string): void {
+  private handleRunFinished(event: RunFinishedEvent, sessionId: string): void {
     if (!isRunFinishedEvent(event)) return
 
     const chatStore = this.getChatStore()
@@ -275,7 +299,7 @@ export class AGUIEventHandler {
     })
   }
 
-  private handleRunError(event: any, sessionId: string): void {
+  private handleRunError(event: RunErrorEvent, sessionId: string): void {
     if (!isRunErrorEvent(event)) return
 
     // The failed run travels in rawEvent.runId, since RUN_ERROR itself has no run field.
@@ -305,7 +329,7 @@ export class AGUIEventHandler {
 
   // A sub-agent's failure does not end the session: its parent is told through its tool result
   // and carries on. The error is shown against the sub-agent and the session keeps streaming.
-  private handleChildRunError(event: any, sessionId: string, failedRunId: string): void {
+  private handleChildRunError(event: RunErrorEvent, sessionId: string, failedRunId: string): void {
     const chatStore = this.getChatStore()
     const agentId =
       (event.rawEvent?.author as string | undefined) || this.runAgentIds.get(failedRunId) || 'sub-agent'
@@ -320,11 +344,11 @@ export class AGUIEventHandler {
       content: `❌ **Error in ${agentId}**: ${event.message || 'An error occurred'}`,
       createdTime: now,
       updatedTime: now,
-    } as any)
+    })
     chatStore.updateSession(sessionId, { lastActivity: now })
   }
 
-  private handleTextMessageStart(event: any, sessionId: string): void {
+  private handleTextMessageStart(event: TextMessageStartEvent, sessionId: string): void {
     if (!isTextMessageStartEvent(event)) return
 
     const chatStore = this.getChatStore()
@@ -358,7 +382,7 @@ export class AGUIEventHandler {
     // remainder, so appending onto old partial content would duplicate/garble it.
     chatStore.startStreamingMessage(messageId, role)
 
-    const updates: any = { connectionStatus: 'connected' }
+    const updates: Partial<ChatSession> = { connectionStatus: 'connected' }
     if (role !== 'user' && role !== 'system') updates.isStreaming = true
     chatStore.updateSession(sessionId, updates)
 
@@ -369,7 +393,7 @@ export class AGUIEventHandler {
     }
   }
 
-  private handleTextMessageChunk(event: any, sessionId: string): void {
+  private handleTextMessageChunk(event: TextMessageChunkEvent, sessionId: string): void {
     if (!isTextMessageChunkEvent(event)) return
 
     // delta may be null for image-only user messages replayed from the backend
@@ -382,8 +406,9 @@ export class AGUIEventHandler {
       chatStore.appendToStreamingMessage(messageId, event.delta)
     }
 
-    const role = (event as any).role || (event as any).rawEvent?.author || chatStore.streamingMessages[messageId]?.role || 'assistant'
-    const updates: any = { connectionStatus: 'connected' }
+    const eventWithRole = event as TextMessageChunkEvent & { role?: string }
+    const role = eventWithRole.role || (typeof event.rawEvent?.author === 'string' ? event.rawEvent.author : undefined) || chatStore.streamingMessages[messageId]?.role || 'assistant'
+    const updates: Partial<ChatSession> = { connectionStatus: 'connected' }
     // Only a genuinely live chunk (one with an open streaming buffer) means the run is
     // still in progress. A session-stream replay resends every historical message's chunks
     // too, but handleTextMessageStart no-ops on those (alreadyCommitted) instead of opening
@@ -396,7 +421,7 @@ export class AGUIEventHandler {
     chatStore.updateSession(sessionId, updates)
   }
 
-  private handleTextMessageEnd(event: any, sessionId: string): void {
+  private handleTextMessageEnd(event: TextMessageEndEvent, sessionId: string): void {
     if (!isTextMessageEndEvent(event)) return
 
     const chatStore = this.getChatStore()
@@ -424,6 +449,26 @@ export class AGUIEventHandler {
       // Drain any attachments that arrived before this message was committed
       const pendingAttachments = chatStore.drainPendingAttachments(messageId)
 
+      const mappedToolCalls: ToolCall[] = streamingMessage.toolCalls.map((tc) => {
+        const resultObj = typeof tc.result === 'object' && tc.result !== null ? tc.result : undefined
+        const result: ToolCallResult | undefined = resultObj
+          ? {
+              success: tc.status !== 'failed',
+              ...(typeof resultObj.content === 'string' ? { content: resultObj.content } : {}),
+              metadata: resultObj,
+            }
+          : undefined
+        return {
+          toolCallId: tc.toolCallId,
+          toolName: tc.toolName,
+          arguments: tc.arguments ?? {},
+          result,
+          status: tc.status,
+          startTime: tc.startTime,
+          endTime: tc.endTime,
+        }
+      })
+
       chatStore.addMessage(sessionId, {
         id: messageId,
         messageId: messageId,
@@ -433,7 +478,7 @@ export class AGUIEventHandler {
         ...(isInternal ? { internal: true } : {}),
         createdTime: eventTime,
         updatedTime: new Date().toISOString(),
-        toolCalls: streamingMessage.toolCalls as any,
+        toolCalls: mappedToolCalls,
         metadata: agentId || runId ? { ...(agentId ? { agentId } : {}), ...(runId ? { runId } : {}) } : undefined,
         attachments: pendingAttachments.length > 0 ? pendingAttachments : undefined,
       })
@@ -458,7 +503,7 @@ export class AGUIEventHandler {
     }
   }
 
-  private handleToolCallStart(event: any, sessionId: string): void {
+  private handleToolCallStart(event: ToolCallStartEvent, sessionId: string): void {
     if (!isToolCallStartEvent(event)) return
 
     const toolName = event.toolCallName
@@ -496,7 +541,7 @@ export class AGUIEventHandler {
     }
   }
 
-  private handleToolCallArgs(event: any, sessionId: string): void {
+  private handleToolCallArgs(event: ToolCallArgsEvent, sessionId: string): void {
     if (!isToolCallArgsEvent(event)) return
 
     const chatStore = this.getChatStore()
@@ -529,7 +574,7 @@ export class AGUIEventHandler {
     }
   }
 
-  private handleToolCallEnd(event: any, sessionId: string): void {
+  private handleToolCallEnd(event: ToolCallEndEvent, sessionId: string): void {
     if (!isToolCallEndEvent(event)) return
 
     const chatStore = this.getChatStore()
@@ -552,7 +597,7 @@ export class AGUIEventHandler {
     }
   }
 
-  private handleToolCallResult(event: any, sessionId: string): void {
+  private handleToolCallResult(event: ToolCallResultEvent, sessionId: string): void {
     if (!isToolCallResultEvent(event)) return
 
     const chatStore = this.getChatStore()
@@ -575,7 +620,7 @@ export class AGUIEventHandler {
     }
   }
 
-  private handleReasoningStart(event: any, sessionId: string): void {
+  private handleReasoningStart(event: ReasoningStartEvent, sessionId: string): void {
     if (!isReasoningStartEvent(event)) return
 
     const blockId = canonicalStreamId(event.messageId)
@@ -585,7 +630,7 @@ export class AGUIEventHandler {
     this.getChatStore().addTimelineItem(sessionId, { type: 'reasoning', id: blockId, agentId })
   }
 
-  private handleReasoningMessageStart(event: any, sessionId: string): void {
+  private handleReasoningMessageStart(event: ReasoningMessageStartEvent, sessionId: string): void {
     if (!isReasoningMessageStartEvent(event)) return
 
     const blockId = this.openReasoningBlockId.get(sessionId)
@@ -594,7 +639,10 @@ export class AGUIEventHandler {
     this.getChatStore().appendToReasoningBlock(blockId, blockId, event.messageId, '')
   }
 
-  private handleReasoningMessageContent(event: any, sessionId: string): void {
+  private handleReasoningMessageContent(
+    event: ReasoningMessageChunkEvent | ReasoningMessageContentEvent,
+    sessionId: string
+  ): void {
     if (!isReasoningMessageChunkEvent(event) && !isReasoningMessageContentEvent(event)) return
     if (!event.delta) return
 
@@ -603,12 +651,12 @@ export class AGUIEventHandler {
     this.getChatStore().appendToReasoningBlock(blockId, blockId, event.messageId, event.delta)
   }
 
-  private handleReasoningMessageEnd(event: any, sessionId: string): void {
+  private handleReasoningMessageEnd(event: ReasoningMessageEndEvent, sessionId: string): void {
     if (!isReasoningMessageEndEvent(event)) return
     // Thought is complete — no additional action needed; block completion arrives with REASONING_END
   }
 
-  private handleReasoningEnd(event: any, sessionId: string): void {
+  private handleReasoningEnd(event: ReasoningEndEvent, sessionId: string): void {
     if (!isReasoningEndEvent(event)) return
 
     const blockId = canonicalStreamId(event.messageId)
@@ -616,7 +664,7 @@ export class AGUIEventHandler {
     this.openReasoningBlockId.delete(sessionId)
   }
 
-  private handleCustomEvent(event: any, sessionId: string): void {
+  private handleCustomEvent(event: CustomEvent, sessionId: string): void {
     const chatStore = this.getChatStore()
     const interruptStore = useInterruptStore.getState()
 
@@ -648,7 +696,10 @@ export class AGUIEventHandler {
         })),
         allowCustomAnswer: event.value.allowCustomAnswer,
         linkedToolCallId: event.value.originalToolCallId,
-        requestingAgentId: (event.rawEvent as any)?.agentId || (event.rawEvent as any)?.author || (event.runId ? this.runAgentIds.get(event.runId) : chatStore.sessions[sessionId]?.agentId),
+        requestingAgentId:
+          (typeof event.rawEvent?.agentId === 'string' ? event.rawEvent.agentId : undefined) ||
+          (typeof event.rawEvent?.author === 'string' ? event.rawEvent.author : undefined) ||
+          (event.runId ? this.runAgentIds.get(event.runId) : chatStore.sessions[sessionId]?.agentId),
         createdAt: new Date().toISOString(),
       })
       // Insert confirmation after its linked tool call if one exists; otherwise append in arrival order.
@@ -700,7 +751,7 @@ export class AGUIEventHandler {
         content: event.value.text ?? '',
         createdTime: now,
         updatedTime: now,
-      } as any)
+      })
       // addMessage leaves a user message's timeline slot to the echo it replaces, and a queued
       // message has no such echo — without this its bubble would have nowhere to render.
       chatStore.addTimelineItem(sessionId, { type: 'message', id: messageId, role: 'user' })
@@ -761,14 +812,19 @@ export class AGUIEventHandler {
       }
     } else if (event.name === 'correction') {
       const correctionId = `correction-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
-      const val = (event as any).value || {}
+      const val = (typeof event.value === 'object' && event.value !== null ? event.value : {}) as {
+        correctionType?: string
+        code?: string
+        message?: string
+        messages?: unknown[]
+      }
       chatStore.addCorrectionEvent(sessionId, {
         correctionId,
         correctionType: val.correctionType || 'violation',
         code: val.code || 'unknown',
         message:
           val.message ||
-          (Array.isArray(val.messages) ? val.messages.join('; ') : '') ||
+          (Array.isArray(val.messages) ? val.messages.map(String).join('; ') : '') ||
           'Correction event received',
       })
       chatStore.addTimelineItem(sessionId, { type: 'correction', id: correctionId })
@@ -781,7 +837,10 @@ export class AGUIEventHandler {
     return !!plan && status !== 'COMPLETED' && status !== 'FAILED'
   }
 
-  private handlePlanningToolStart(event: any, sessionId: string): void {
+  private handlePlanningToolStart(
+    event: ToolCallStartEvent & { toolName: string; arguments?: { title?: string; goal?: string; tasks?: Array<{ name?: string; goal?: string; description?: string; status?: TaskStatus; parent?: string }> } },
+    sessionId: string
+  ): void {
     // When create_plan starts, seed an empty plan immediately so the card appears
     if (event.toolName === 'create_plan' && !this.hasOpenPlan(sessionId)) {
       const args = event.arguments ?? {}
@@ -789,27 +848,81 @@ export class AGUIEventHandler {
         planId: event.toolCallId,
         title: args.title ?? 'Planning…',
         goal: args.goal ?? '',
-        status: 'IN_PROGRESS' as any,
-        tasks: args.tasks ?? [],
+        status: 'IN_PROGRESS',
+        tasks: (args.tasks ?? []).map((t) => ({
+          name: t.name ?? '',
+          goal: t.goal ?? '',
+          description: t.description,
+          status: t.status ?? 'TODO',
+          parent: t.parent,
+        })),
       })
     }
   }
 
-  private handleStandardToolStart(event: any): void {
+  private handleStandardToolStart(event: ToolCallStartEvent & { toolName: string }): void {
     console.log('Standard tool started:', event.toolName, event.toolCallId)
   }
 
-  private handlePlanningToolResult(event: any, toolCall: any, sessionId: string): void {
+  private handlePlanningToolResult(
+    event: ToolCallResultEvent,
+    toolCall: ActiveToolCall,
+    sessionId: string
+  ): void {
     const chatStore = this.getChatStore()
-    const args = toolCall.arguments ?? {}
+    interface PlanArgsTask {
+      name?: string
+      task?: string
+      goal?: string
+      description?: string
+      status?: TaskStatus
+      parent?: string
+    }
+    const args = (toolCall.arguments ?? {}) as {
+      title?: string
+      goal?: string
+      name?: string
+      task?: string
+      description?: string
+      parent?: string
+      tasks?: PlanArgsTask[]
+    }
 
-    let parsed: any = null
+    interface PlanningToolResultPayload {
+      error?: unknown
+      createdPlan?: {
+        planId: string
+        title?: string
+        goal?: string
+        tasks?: Array<{
+          name: string
+          goal: string
+          description?: string
+          status: TaskStatus
+          parent?: string
+        }>
+      }
+      active_lineage?: Array<string | { name?: string }>
+      active_task?: string | { name?: string }
+      task?: {
+        name?: string
+        goal?: string
+        description?: string
+        parent?: string
+      }
+      abandoned_task?: string
+      completed_task?: string
+      next_task?: string
+      plan_finished?: boolean
+    }
+
+    let parsed: PlanningToolResultPayload | null = null
     if (typeof event.content === 'string') {
       try {
-        parsed = JSON.parse(event.content)
+        parsed = JSON.parse(event.content) as PlanningToolResultPayload
       } catch { /* ignore parse error */ }
     } else if (typeof event.content === 'object' && event.content !== null) {
-      parsed = event.content
+      parsed = event.content as PlanningToolResultPayload
     }
 
     if (parsed?.error) {
@@ -824,7 +937,7 @@ export class AGUIEventHandler {
             planId: parsed.createdPlan.planId,
             title: parsed.createdPlan.title ?? args.title ?? 'Plan',
             goal: parsed.createdPlan.goal ?? args.goal ?? '',
-            status: 'IN_PROGRESS' as any,
+            status: 'IN_PROGRESS',
             tasks: parsed.createdPlan.tasks ?? [],
           })
           break
@@ -833,8 +946,8 @@ export class AGUIEventHandler {
           planId: toolCall.toolCallId,
           title: args.title ?? 'Plan',
           goal: args.goal ?? '',
-          status: 'IN_PROGRESS' as any,
-          tasks: (args.tasks ?? []).map((t: any) => ({
+          status: 'IN_PROGRESS',
+          tasks: (args.tasks ?? []).map((t) => ({
             name: t.name ?? t.task ?? '',
             goal: t.goal ?? '',
             description: t.description,
@@ -884,7 +997,7 @@ export class AGUIEventHandler {
           chatStore.updatePlanTask(sessionId, parsed.next_task, { status: 'IN_PROGRESS' })
         }
         if (parsed?.plan_finished) {
-          chatStore.updateActivePlan(sessionId, { status: 'COMPLETED' as any })
+          chatStore.updateActivePlan(sessionId, { status: 'COMPLETED' })
         }
         break
       }
@@ -893,9 +1006,13 @@ export class AGUIEventHandler {
     }
   }
 
-  private handleStandardToolResult(event: any, toolCall: any, sessionId: string): void {
+  private handleStandardToolResult(
+    event: ToolCallResultEvent,
+    toolCall: ActiveToolCall,
+    sessionId: string
+  ): void {
     try {
-      const result = JSON.parse(event.content)
+      const result = JSON.parse(event.content) as { child_session_id?: string }
       const chatStore = this.getChatStore()
 
       if (toolCall.toolName === 'spawn_agent' && result.child_session_id) {

@@ -17,7 +17,7 @@ export interface ChatInterfaceProps {
   emptyState?: ReactNode
   className?: string
   /** Dependencies that trigger auto-scroll to bottom (e.g. message count, streaming state) */
-  scrollDependencies?: any[]
+  scrollDependencies?: unknown[]
   /** Optional external ref to the scroll container */
   scrollRef?: React.RefObject<HTMLDivElement | null>
 }

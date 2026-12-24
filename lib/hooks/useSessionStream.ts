@@ -147,7 +147,7 @@ export function useSessionStream(
           userStoppedRun: existingInStore?.userStoppedRun,
           connectionStatus: existingInStore?.connectionStatus ?? ('connecting' as const),
           lastActivity: typeof session.updatedTime === 'string' ? session.updatedTime : new Date().toISOString(),
-          messageCount: (session as any).messageCount || 0,
+          messageCount: 'messageCount' in session && typeof session.messageCount === 'number' ? session.messageCount : 0,
           status: session.status,
           createdTime: typeof session.createdTime === 'string' ? session.createdTime : new Date().toISOString(),
           updatedTime: typeof session.updatedTime === 'string' ? session.updatedTime : new Date().toISOString(),

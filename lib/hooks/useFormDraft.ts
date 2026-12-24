@@ -2,7 +2,7 @@ import { useEffect, useCallback, useRef } from 'react'
 
 interface UseFormDraftOptions {
   key: string
-  data: Record<string, any>
+  data: Record<string, unknown>
   enabled?: boolean
   debounceMs?: number
 }
@@ -17,7 +17,7 @@ export function useFormDraft({
   const timeoutRef = useRef<NodeJS.Timeout | undefined>(undefined)
 
   // Save draft to localStorage
-  const saveDraft = useCallback((draftData: Record<string, any>) => {
+  const saveDraft = useCallback((draftData: Record<string, unknown>) => {
     if (!enabled) return
 
     try {
@@ -32,7 +32,7 @@ export function useFormDraft({
   }, [key, enabled])
 
   // Debounced save function
-  const debouncedSave = useCallback((draftData: Record<string, any>) => {
+  const debouncedSave = useCallback((draftData: Record<string, unknown>) => {
     if (timeoutRef.current) {
       clearTimeout(timeoutRef.current)
     }
@@ -61,7 +61,7 @@ export function useFormDraft({
   }, [data, debouncedSave])
 
   // Load draft from localStorage
-  const loadDraft = useCallback((): Record<string, any> | null => {
+  const loadDraft = useCallback((): Record<string, unknown> | null => {
     if (!enabled) return null
 
     try {

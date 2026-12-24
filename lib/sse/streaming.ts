@@ -10,8 +10,8 @@ import type { EventSourceMessage } from 'eventsource-parser';
 
 export type AGUIStreamUpdate = {
   done: boolean;
-  event: any;
-  error?: any;
+  event: Record<string, unknown> | null;
+  error?: unknown;
   /** The raw SSE data payload `event` was parsed from — lets a caller re-run it through its
    *  own parser (e.g. AGUIEventHandler.handleEvent) instead of trusting this module's bare
    *  JSON.parse, so every stream transport shares one parsing/normalization code path. */

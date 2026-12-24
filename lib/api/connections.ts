@@ -15,7 +15,7 @@ export interface Connection {
   name: string
   appName: string
   authType: string
-  inputs?: Record<string, any>
+  inputs?: Record<string, unknown>
   /** Epoch milliseconds after which the connection's credentials expire; absent when they don't. */
   expiresAt?: number
   /** The connection this one was derived from (e.g. an OAuth re-connection). */

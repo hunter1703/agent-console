@@ -33,8 +33,8 @@ interface FileEntry {
 
 export interface OpenFileToolCardProps {
   toolCallId: string
-  parameters: Record<string, any>
-  result?: Record<string, any>
+  parameters: Record<string, unknown>
+  result?: Record<string, unknown>
   status: 'pending' | 'running' | 'completed' | 'failed'
   timestamp: Date
   duration?: number
@@ -283,11 +283,11 @@ const OpenFileToolCardComponent = function OpenFileToolCard({
       )}
 
       {/* Error state */}
-      {status === 'failed' && result?.error && (
+      {status === 'failed' && Boolean(result?.error) && (
         <div className="mt-3 pt-3 border-t border-border-subtle">
           <div className="flex items-start gap-2 p-3 rounded-lg bg-error/5 border-l-[3px] border-error text-error">
             <AlertCircle size={14} className="flex-shrink-0 mt-0.5" />
-            <span className="text-[13px]">{result.error}</span>
+            <span className="text-[13px]">{String(result?.error)}</span>
           </div>
         </div>
       )}

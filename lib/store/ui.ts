@@ -37,7 +37,7 @@ export interface Dialog {
   variant?: 'default' | 'danger'
   onConfirm?: () => void | Promise<void>
   onCancel?: () => void
-  component?: React.ComponentType<any>
+  component?: React.ComponentType<Record<string, unknown>>
   props?: Record<string, unknown>
 }
 

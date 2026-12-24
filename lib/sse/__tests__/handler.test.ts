@@ -142,21 +142,21 @@ describe('AGUIEventHandler replay safety', () => {
       corrections: {},
       activePlan: null,
       timeline: [],
-    } as any)
+    })
 
     // Turn 1: user hits send — app/chat/page.tsx adds an optimistic temp-user-* echo directly.
     store.addMessage(sessionId, {
       id: 'temp-user-1', messageId: 'temp-user-1', sessionId, role: 'user', content: 'hello',
-      createdTime: new Date().toISOString(), updatedTime: new Date().toISOString(),
-    } as any)
+      timestamp: new Date().toISOString(),
+    })
     store.addTimelineItem(sessionId, { type: 'message', id: 'temp-user-1', role: 'user' })
 
     // Turn 2: a second message is sent before turn 1 ever gets replayed back — this backend
     // never echoes turns after the first, so this temp entry is permanently "pending."
     store.addMessage(sessionId, {
       id: 'temp-user-2', messageId: 'temp-user-2', sessionId, role: 'user', content: 'write me a story',
-      createdTime: new Date().toISOString(), updatedTime: new Date().toISOString(),
-    } as any)
+      timestamp: new Date().toISOString(),
+    })
     store.addTimelineItem(sessionId, { type: 'message', id: 'temp-user-2', role: 'user' })
 
     // Now a GET-stream (re)connect replays turn 1's user message under its real backend id —

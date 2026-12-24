@@ -70,7 +70,7 @@ export interface ActiveToolCall {
   toolName: string
   status: 'pending' | 'running' | 'completed' | 'failed'
   arguments?: Record<string, unknown>
-  result?: any
+  result?: Record<string, unknown>
   startTime: string
   endTime?: string
   parentMessageId?: string
@@ -160,7 +160,7 @@ export interface ChatState {
   // Tool call actions
   startToolCall: (sessionId: string, toolCall: Omit<ActiveToolCall, 'startTime'>) => void
   updateToolCall: (sessionId: string, toolCallId: string, updates: Partial<ActiveToolCall>) => void
-  completeToolCall: (sessionId: string, toolCallId: string, result: any) => void
+  completeToolCall: (sessionId: string, toolCallId: string, result: Record<string, unknown> | undefined) => void
 
   // Correction actions
   addCorrectionEvent: (sessionId: string, correction: Omit<CorrectionEvent, 'timestamp'>) => void

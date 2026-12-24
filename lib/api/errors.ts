@@ -251,23 +251,23 @@ export function parseValidationErrors(error: unknown): FormErrors {
     }
   }
 
-  const details = error.details as any
+  const details = error.details as Record<string, unknown>
   const formErrors: FormErrors = { fields: {} }
 
   // Handle different validation error formats
   if (details.errors && Array.isArray(details.errors)) {
     // Format: { errors: [{ field: 'name', message: 'Required' }] }
-    details.errors.forEach((err: ValidationError) => {
+    (details.errors as ValidationError[]).forEach((err) => {
       if (err.field && err.message) {
         formErrors.fields[err.field] = err.message
       }
     })
-  } else if (details.fieldErrors) {
+  } else if (details.fieldErrors && typeof details.fieldErrors === 'object') {
     // Format: { fieldErrors: { name: 'Required', email: 'Invalid' } }
-    formErrors.fields = details.fieldErrors
+    formErrors.fields = details.fieldErrors as Record<string, string>
   } else if (details.violations && Array.isArray(details.violations)) {
     // Format: { violations: [{ propertyPath: 'name', message: 'Required' }] }
-    details.violations.forEach((violation: any) => {
+    (details.violations as Array<{ propertyPath?: string; message?: string }>).forEach((violation) => {
       if (violation.propertyPath && violation.message) {
         formErrors.fields[violation.propertyPath] = violation.message
       }
@@ -362,7 +362,7 @@ export function createRetryFunction<T>(
 /**
  * Wrap async function with error handling
  */
-export function withErrorHandling<T extends any[], R>(
+export function withErrorHandling<T extends unknown[], R>(
   fn: (...args: T) => Promise<R>,
   onError?: (error: unknown) => void
 ): (...args: T) => Promise<R | undefined> {

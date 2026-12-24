@@ -6,7 +6,7 @@
  */
 
 import { useMemo, useCallback, useRef, useEffect } from 'react';
-import type { Message, ToolCall } from '@/lib/api/types';
+import type { Interrupt, Message, ToolCall } from '@/lib/api/types';
 import type { Plan } from '@/types/planning';
 
 /**
@@ -29,14 +29,14 @@ export interface TimelineItem {
   type: 'message' | 'tool' | 'plan' | 'interrupt';
   id: string;
   timestamp: number;
-  data: any;
+  data: Message | ToolCall | Plan | Interrupt;
 }
 
 export function useMemoizedTimeline(
   messages: Message[],
   toolCalls: Record<string, ToolCall>,
   plans: Record<string, Plan>,
-  interrupts: Record<string, any>
+  interrupts: Record<string, Interrupt>
 ): TimelineItem[] {
   return useMemo(() => {
     const items: TimelineItem[] = [];
@@ -121,14 +121,14 @@ export function useMemoizedMessageSearch(
 /**
  * Debounced callback
  */
-export function useDebouncedCallback<T extends (...args: any[]) => any>(
-  callback: T,
+export function useDebouncedCallback<TArgs extends unknown[]>(
+  callback: (...args: TArgs) => unknown,
   delay: number = 500
-): T {
+): (...args: TArgs) => void {
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const debouncedCallback = useCallback(
-    (...args: any[]) => {
+    (...args: TArgs) => {
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
       }
@@ -148,21 +148,21 @@ export function useDebouncedCallback<T extends (...args: any[]) => any>(
     };
   }, []);
 
-  return debouncedCallback as T;
+  return debouncedCallback;
 }
 
 /**
  * Throttled callback
  */
-export function useThrottledCallback<T extends (...args: any[]) => any>(
-  callback: T,
+export function useThrottledCallback<TArgs extends unknown[]>(
+  callback: (...args: TArgs) => unknown,
   delay: number = 500
-): T {
+): (...args: TArgs) => void {
   const lastCallRef = useRef<number>(0);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const throttledCallback = useCallback(
-    (...args: any[]) => {
+    (...args: TArgs) => {
       const now = Date.now();
       const timeSinceLastCall = now - lastCallRef.current;
 
@@ -191,7 +191,7 @@ export function useThrottledCallback<T extends (...args: any[]) => any>(
     };
   }, []);
 
-  return throttledCallback as T;
+  return throttledCallback;
 }
 
 /**
@@ -200,7 +200,7 @@ export function useThrottledCallback<T extends (...args: any[]) => any>(
 export function useMemoizedSelector<T, R>(
   selector: (state: T) => R,
   state: T,
-  dependencies: any[] = []
+  dependencies: unknown[] = []
 ): R {
   return useMemo(
     () => selector(state),

@@ -512,7 +512,9 @@ export async function invokeAgentStream(
     for await (const update of stream) {
       if (update.done) break
       if (update.error) {
-        callbacks.onError?.(new Error(update.error))
+        callbacks.onError?.(
+          update.error instanceof Error ? update.error : new Error(String(update.error))
+        )
         break
       }
 
