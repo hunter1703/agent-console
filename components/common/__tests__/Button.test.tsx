@@ -42,15 +42,16 @@ describe('Button', () => {
   describe('Variants', () => {
     it('should render primary variant', () => {
       render(<Button variant="primary">Primary</Button>)
-      const button = screen.getByRole('button')
-      expect(button).toHaveClass('bg-primary')
+      const button = screen.getByRole('button', { name: 'Primary' })
+      expect(button).toBeInTheDocument()
+      expect(button).toHaveClass('bg-warning', 'text-stone-950', 'font-semibold')
     })
 
     it('should render secondary variant', () => {
       render(<Button variant="secondary">Secondary</Button>)
-      const button = screen.getByRole('button')
-      expect(button).toHaveClass('bg-transparent')
-      expect(button).toHaveClass('border-2')
+      const button = screen.getByRole('button', { name: 'Secondary' })
+      expect(button).toBeInTheDocument()
+      expect(button).toHaveClass('bg-transparent', 'border', 'border-border-medium')
     })
 
     it('should render ghost variant', () => {

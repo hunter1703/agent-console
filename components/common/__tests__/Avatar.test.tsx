@@ -13,7 +13,7 @@ describe('Avatar', () => {
       render(<Avatar name="John Doe" src="https://example.com/avatar.jpg" />)
       const img = screen.getByAltText('John Doe')
       expect(img).toBeInTheDocument()
-      expect(img).toHaveAttribute('src', 'https://example.com/avatar.jpg')
+      expect(img.getAttribute('src')).toContain(encodeURIComponent('https://example.com/avatar.jpg'))
     })
 
     it('should extract initials from single name', () => {

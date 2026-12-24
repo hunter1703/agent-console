@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { MathRenderer } from './MathRenderer'
 
 // Mock katex
@@ -22,15 +22,20 @@ describe('MathRenderer', () => {
     })
   })
 
-  it('renders block math with padding and background', async () => {
+  it('renders block math with header, copy control, and padded body', async () => {
     const { container } = render(
       <MathRenderer math="\\int_0^\\infty e^{-x^2} dx" displayMode={true} />
     )
-    
+
+    expect(screen.getByText('Math Expression')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Copy math expression' })).toBeInTheDocument()
+
     await waitFor(() => {
       const wrapper = container.querySelector('.bg-surface')
       expect(wrapper).toBeInTheDocument()
-      expect(wrapper).toHaveClass('p-4', 'rounded-xl')
+      expect(wrapper).toHaveClass('rounded-xl', 'border')
+      expect(container.querySelector('.p-4')).toBeInTheDocument()
+      expect(container.querySelector('.katex')).toBeInTheDocument()
     })
   })
 

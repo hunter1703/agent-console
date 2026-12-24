@@ -44,10 +44,17 @@ describe('MermaidDiagram', () => {
     expect(wrapper).toHaveClass('custom-class')
   })
 
-  it('has proper styling for container', () => {
+  it('has proper styling and copy button for container', async () => {
     const { container } = render(<MermaidDiagram chart="graph TD; A-->B;" />)
-    
+
+    expect(screen.getByText('Mermaid Diagram')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Copy diagram code' })).toBeInTheDocument()
+
     const wrapper = container.querySelector('.bg-surface')
-    expect(wrapper).toHaveClass('p-6', 'rounded-xl', 'border')
+    expect(wrapper).toHaveClass('rounded-xl', 'border')
+
+    await waitFor(() => {
+      expect(screen.getByText('Mocked Diagram')).toBeInTheDocument()
+    })
   })
 })
