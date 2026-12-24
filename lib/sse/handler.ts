@@ -100,9 +100,30 @@ export class AGUIEventHandler {
   // Maps sessionId → the run its stream announced last. A user message's own event arrives inside
   // the run that took it, so this is the run a rollback of that message targets.
   private currentRunIds: Map<string, string> = new Map()
+  // Maps sessionId → the currently in-progress root run id (cleared on its RUN_FINISHED / RUN_ERROR).
+  private activeRunIds: Map<string, string> = new Map()
+  // Per-session set of root run ids that have already completed/failed.
+  private finishedRunIds: Map<string, Set<string>> = new Map()
 
   private getChatStore() {
     return useChatStore.getState()
+  }
+
+  private logDevWarning(message: string, ...args: unknown[]): void {
+    if (process.env.NODE_ENV !== 'production') {
+      console.warn(message, ...args)
+    }
+  }
+
+  private isRunFinished(sessionId: string, runId: string): boolean {
+    return Boolean(this.finishedRunIds.get(sessionId)?.has(runId))
+  }
+
+  private markRunFinished(sessionId: string, runId: string): void {
+    if (!this.finishedRunIds.has(sessionId)) {
+      this.finishedRunIds.set(sessionId, new Set())
+    }
+    this.finishedRunIds.get(sessionId)!.add(runId)
   }
 
   /**
@@ -116,6 +137,8 @@ export class AGUIEventHandler {
     this.processedToolCallIds.delete(sessionId)
     this.openReasoningBlockId.delete(sessionId)
     this.currentRunIds.delete(sessionId)
+    this.activeRunIds.delete(sessionId)
+    this.finishedRunIds.delete(sessionId)
     // Clear run→agent mappings for this session's runs
     // (we can't easily scope by session, so we clear all — safe since streams are per-session)
     this.runAgentIds.clear()
@@ -168,11 +191,23 @@ export class AGUIEventHandler {
     }
 
     if (isRunStartedEvent(event)) {
-      // Recorded before the dedup check: a replayed RUN_STARTED still orders the messages that
-      // follow it under that run, which is what a rollback of one of them uses. A sub-agent's run
-      // carries a parentRunId and never takes a message the person sent, so it is not recorded.
-      if (!event.parentRunId) this.currentRunIds.set(sessionId, event.runId)
-      if (this.seenRun(sessionId, event.runId)) return
+      const isReplay = this.seenRun(sessionId, event.runId)
+      // Recorded before returning on replay: replayed RUN_STARTED still orders messages under that
+      // run for rollback, unless a newer root run is currently live on this session.
+      if (!event.parentRunId) {
+        const session = this.getChatStore().sessions[sessionId]
+        const activeRunId = this.activeRunIds.get(sessionId)
+        const hasLiveOtherRun = Boolean(
+          session?.isStreaming && activeRunId && activeRunId !== event.runId
+        )
+        if (!hasLiveOtherRun && (!isReplay || !this.isRunFinished(sessionId, event.runId))) {
+          this.currentRunIds.set(sessionId, event.runId)
+          if (!this.isRunFinished(sessionId, event.runId)) {
+            this.activeRunIds.set(sessionId, event.runId)
+          }
+        }
+      }
+      if (isReplay) return
       this.handleRunStarted(event, sessionId)
     } else if (isRunFinishedEvent(event)) {
       this.handleRunFinished(event, sessionId)
@@ -218,7 +253,7 @@ export class AGUIEventHandler {
     } else if (isMetaEvent(event)) {
       this.handleMetaEvent(event, sessionId)
     } else {
-      console.warn('Unknown AGUI event type:', (event as { type?: unknown }).type)
+      this.logDevWarning('Unknown AGUI event type:', (event as { type?: unknown }).type)
     }
   }
 
@@ -291,7 +326,36 @@ export class AGUIEventHandler {
   private handleRunFinished(event: RunFinishedEvent, sessionId: string): void {
     if (!isRunFinishedEvent(event)) return
 
+    const eventRunId = event.runId || (typeof event.rawEvent?.runId === 'string' ? event.rawEvent.runId : undefined)
+    if (eventRunId && this.childRunIds.has(eventRunId)) {
+      return
+    }
+    if (eventRunId) {
+      this.markRunFinished(sessionId, eventRunId)
+    }
+
     const chatStore = this.getChatStore()
+    const session = chatStore.sessions[sessionId]
+    const currentRunId = this.currentRunIds.get(sessionId)
+    const activeRunId = this.activeRunIds.get(sessionId)
+    const otherRunInProgress = Boolean(
+      session?.isStreaming &&
+      activeRunId &&
+      eventRunId &&
+      activeRunId !== eventRunId
+    )
+
+    if (eventRunId && currentRunId && eventRunId !== currentRunId && otherRunInProgress) {
+      return
+    }
+    if (otherRunInProgress) {
+      return
+    }
+
+    if (!eventRunId || activeRunId === eventRunId) {
+      this.activeRunIds.delete(sessionId)
+    }
+
     chatStore.commitIncompleteStreamingMessages(sessionId)
     chatStore.updateSession(sessionId, {
       isStreaming: false,
@@ -303,15 +367,35 @@ export class AGUIEventHandler {
     if (!isRunErrorEvent(event)) return
 
     // The failed run travels in rawEvent.runId, since RUN_ERROR itself has no run field.
-    const failedRunId = event.rawEvent?.runId as string | undefined
+    const failedRunId = event.runId || (typeof event.rawEvent?.runId === 'string' ? event.rawEvent.runId : undefined)
     if (failedRunId && this.childRunIds.has(failedRunId)) {
       this.handleChildRunError(event, sessionId, failedRunId)
       return
+    }
+    if (failedRunId) {
+      this.markRunFinished(sessionId, failedRunId)
     }
 
     const chatStore = this.getChatStore()
     const now = new Date().toISOString()
     const existing = chatStore.sessions[sessionId]
+    const currentRunId = this.currentRunIds.get(sessionId)
+    const activeRunId = this.activeRunIds.get(sessionId)
+    const otherRunInProgress = Boolean(
+      existing?.isStreaming &&
+      activeRunId &&
+      failedRunId &&
+      activeRunId !== failedRunId
+    )
+
+    if (otherRunInProgress || (failedRunId && currentRunId && failedRunId !== currentRunId && existing?.isStreaming)) {
+      return
+    }
+
+    if (!failedRunId || activeRunId === failedRunId) {
+      this.activeRunIds.delete(sessionId)
+    }
+
     const rawMessage = typeof event.message === 'string' && event.message.trim()
       ? event.message.trim()
       : undefined
@@ -810,6 +894,29 @@ export class AGUIEventHandler {
           subject,
         })
       }
+    } else if (
+      typeof event.name === 'string' &&
+      ['rolled_back', 'rollback', 'rolled_back_event'].includes(event.name.toLowerCase())
+    ) {
+      const val =
+        typeof event.value === 'object' && event.value !== null
+          ? (event.value as { fromRunId?: unknown; runId?: unknown })
+          : null
+      const targetRunId =
+        typeof val?.fromRunId === 'string' && val.fromRunId
+          ? val.fromRunId
+          : typeof val?.runId === 'string' && val.runId
+          ? val.runId
+          : undefined
+      if (!targetRunId) return
+
+      const session = chatStore.sessions[sessionId]
+      const firstMessageOfRun = session?.messages.find(
+        (m) => m.metadata?.runId === targetRunId
+      )
+      if (firstMessageOfRun) {
+        chatStore.removeMessagesFrom(sessionId, firstMessageOfRun.messageId || firstMessageOfRun.id)
+      }
     } else if (event.name === 'correction') {
       const correctionId = `correction-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
       const val = (typeof event.value === 'object' && event.value !== null ? event.value : {}) as {
@@ -828,6 +935,8 @@ export class AGUIEventHandler {
           'Correction event received',
       })
       chatStore.addTimelineItem(sessionId, { type: 'correction', id: correctionId })
+    } else {
+      this.logDevWarning('Unknown AGUI custom event:', event.name)
     }
   }
 

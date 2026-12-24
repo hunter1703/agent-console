@@ -521,6 +521,31 @@ export const useChatStore = create<ChatState>()(
             const timelineIndex = timeline.findIndex(
               (item) => item.type === 'message' && item.id === messageId
             )
+            const keptTimeline = timelineIndex < 0 ? timeline : timeline.slice(0, timelineIndex)
+            const removedTimeline = timelineIndex < 0 ? [] : timeline.slice(timelineIndex)
+
+            const removedToolCallIds = new Set(
+              removedTimeline.filter((item) => item.type === 'tool_call').map((item) => item.id)
+            )
+            const removedCorrectionIds = new Set(
+              removedTimeline.filter((item) => item.type === 'correction').map((item) => item.id)
+            )
+
+            const toolCalls = { ...session.toolCalls }
+            for (const [toolCallId, toolCall] of Object.entries(toolCalls)) {
+              if (
+                removedToolCallIds.has(toolCallId) ||
+                (toolCall.parentMessageId && removedIds.has(toolCall.parentMessageId))
+              ) {
+                delete toolCalls[toolCallId]
+              }
+            }
+
+            const corrections = { ...session.corrections }
+            for (const correctionId of removedCorrectionIds) {
+              delete corrections[correctionId]
+            }
+
             const streamingMessages = { ...state.streamingMessages }
             for (const id of removedIds) delete streamingMessages[id]
 
@@ -530,7 +555,9 @@ export const useChatStore = create<ChatState>()(
                 [sessionId]: {
                   ...session,
                   messages,
-                  timeline: timelineIndex < 0 ? timeline : timeline.slice(0, timelineIndex),
+                  toolCalls,
+                  corrections,
+                  timeline: keptTimeline,
                   queuedMessageIds: (session.queuedMessageIds ?? []).filter((id) => keptIds.has(id)),
                 },
               },

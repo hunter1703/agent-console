@@ -349,4 +349,72 @@ describe('AGUIEventHandler replay safety', () => {
     session = useChatStore.getState().sessions[sessionId]
     expect(session.queuedMessageIds).not.toContain('msg-q1')
   })
+
+  it('ignores replayed RUN_FINISHED for an older run while a newer run is streaming (R3)', () => {
+    const handler = new AGUIEventHandler()
+    const author = { author: 'social' }
+
+    // Run B starts live and is streaming partial text
+    send(handler, sessionId, { type: 'RUN_STARTED', runId: 'run-B', threadId: sessionId, rawEvent: author })
+    send(handler, sessionId, { type: 'TEXT_MESSAGE_START', messageId: 'msg-B', role: 'assistant', runId: 'run-B', rawEvent: author })
+    send(handler, sessionId, { type: 'TEXT_MESSAGE_CHUNK', messageId: 'msg-B', delta: 'Streaming answer B', rawEvent: author })
+
+    // Replayed RUN_FINISHED for older Run A arrives mid-stream
+    send(handler, sessionId, { type: 'RUN_FINISHED', runId: 'run-A', rawEvent: author })
+
+    const session = useChatStore.getState().sessions[sessionId]
+    expect(session.isStreaming).toBe(true)
+    expect(useChatStore.getState().streamingMessages['msg-B']?.content).toBe('Streaming answer B')
+  })
+
+  it('removes messages, tool calls, and timeline items for rolled_back / rollback / rolled_back_event with a runId and ignores events without one (R3)', () => {
+    const handler = new AGUIEventHandler()
+    const author = { author: 'social' }
+
+    // Run 1
+    send(handler, sessionId, { type: 'RUN_STARTED', runId: 'run-1', threadId: sessionId, rawEvent: author })
+    send(handler, sessionId, { type: 'TEXT_MESSAGE_START', messageId: 'u-1', role: 'user', runId: 'run-1' })
+    send(handler, sessionId, { type: 'TEXT_MESSAGE_END', messageId: 'u-1', content: 'First prompt', runId: 'run-1' })
+    send(handler, sessionId, { type: 'TEXT_MESSAGE_START', messageId: 'a-1', role: 'assistant', runId: 'run-1', rawEvent: author })
+    send(handler, sessionId, { type: 'TEXT_MESSAGE_END', messageId: 'a-1', content: 'First answer', runId: 'run-1', rawEvent: author })
+    send(handler, sessionId, { type: 'RUN_FINISHED', runId: 'run-1', rawEvent: author })
+
+    // Run 2 (with a tool call + messages)
+    send(handler, sessionId, { type: 'RUN_STARTED', runId: 'run-2', threadId: sessionId, rawEvent: author })
+    send(handler, sessionId, { type: 'TEXT_MESSAGE_START', messageId: 'u-2', role: 'user', runId: 'run-2' })
+    send(handler, sessionId, { type: 'TEXT_MESSAGE_END', messageId: 'u-2', content: 'Second prompt', runId: 'run-2' })
+    send(handler, sessionId, { type: 'TOOL_CALL_START', toolCallId: 'tc-2', toolCallName: 'brave_search', runId: 'run-2', parentMessageId: 'a-2' })
+    send(handler, sessionId, { type: 'TEXT_MESSAGE_START', messageId: 'a-2', role: 'assistant', runId: 'run-2', rawEvent: author })
+    send(handler, sessionId, { type: 'TEXT_MESSAGE_END', messageId: 'a-2', content: 'Second answer', runId: 'run-2', rawEvent: author })
+    send(handler, sessionId, { type: 'RUN_FINISHED', runId: 'run-2', rawEvent: author })
+
+    // Rollback notice without runId or fromRunId is silently ignored
+    send(handler, sessionId, { type: 'CUSTOM', name: 'ROLLBACK', value: {} })
+    expect(useChatStore.getState().sessions[sessionId].messages).toHaveLength(4)
+    expect(useChatStore.getState().sessions[sessionId].toolCalls['tc-2']).toBeDefined()
+
+    // Rollback notice targeting run-2 removes run-2 messages, tool calls, and timeline items
+    send(handler, sessionId, { type: 'CUSTOM', name: 'Rolled_Back_Event', value: { fromRunId: 'run-2' } })
+    const afterRollback = useChatStore.getState().sessions[sessionId]
+    expect(afterRollback.messages.map((m) => m.messageId)).toEqual(['u-1', 'a-1'])
+    expect(afterRollback.toolCalls['tc-2']).toBeUndefined()
+    expect(afterRollback.timeline.map((t) => t.id)).toEqual(['u-1', 'a-1'])
+  })
+
+  it('keeps unknown AGUI and custom events silent in production and never throws (R3)', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const originalEnv = process.env.NODE_ENV
+    vi.stubEnv('NODE_ENV', 'production')
+    try {
+      const handler = new AGUIEventHandler()
+      expect(() => {
+        send(handler, sessionId, { type: 'FUTURE_UNKNOWN_EVENT', foo: 'bar' })
+        send(handler, sessionId, { type: 'CUSTOM', name: 'future_custom_event', value: { x: 1 } })
+      }).not.toThrow()
+      expect(warnSpy).not.toHaveBeenCalled()
+    } finally {
+      vi.stubEnv('NODE_ENV', originalEnv ?? 'test')
+      warnSpy.mockRestore()
+    }
+  })
 })
