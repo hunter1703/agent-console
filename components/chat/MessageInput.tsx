@@ -328,6 +328,7 @@ export function MessageInput({
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
           placeholder={placeholder}
+          aria-label={placeholder || 'Message input'}
           rows={1}
           className={cn(
             'flex-1 min-w-0 resize-none',

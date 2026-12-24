@@ -406,7 +406,8 @@ export function useChatController() {
                 const id = `error-${Date.now()}`
                 const sid = targetSessionId!
                 const friendly = formatFriendlyError(err, 'this reply')
-                useChatStore.getState().addMessage(sid, {
+                const store = useChatStore.getState()
+                store.addMessage(sid, {
                   id,
                   messageId: id,
                   sessionId: sid,
@@ -415,6 +416,7 @@ export function useChatController() {
                   createdTime: now,
                   updatedTime: now,
                 })
+                store.addTimelineItem(sid, { type: 'message', id, role: 'assistant' })
               },
             },
             abortController.signal
@@ -464,6 +466,7 @@ export function useChatController() {
             createdTime: now,
             updatedTime: now,
           })
+          chatStore.addTimelineItem(sid, { type: 'message', id, role: 'assistant' })
 
           if (canReconnect) {
             await reconnectToSession(sid)

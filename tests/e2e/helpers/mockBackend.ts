@@ -216,9 +216,15 @@ export async function setupMockBackend(page: Page, options: MockBackendOptions =
       return
     }
 
-    // Catalog single asset lookups
+    // Catalog single asset lookups and mutations
     if (path.startsWith('/v1/catalog/Agent/')) {
       const agentId = decodeURIComponent(path.replace('/v1/catalog/Agent/', ''))
+      if (method === 'DELETE') {
+        const idx = agents.findIndex((a) => a.id === agentId)
+        if (idx >= 0) agents.splice(idx, 1)
+        await route.fulfill({ status: 204, headers: corsHeaders() })
+        return
+      }
       const agent = agents.find((a) => a.id === agentId) ?? agents[0]
       if (!agent) {
         await fulfillJson(route, 404, { code: '404', message: 'Agent not found' })
@@ -239,7 +245,17 @@ export async function setupMockBackend(page: Page, options: MockBackendOptions =
       )
       const conv = conversations.find((c) => c.id === id)
       if (!conv) {
-        await fulfillJson(route, 404, { code: '404', message: 'Not found' })
+        if (id === 'missing-conv') {
+          await fulfillJson(route, 404, { code: '404', message: 'Not found' })
+          return
+        }
+        await fulfillJson(route, 200, {
+          id,
+          name: 'Untitled Conversation',
+          agentId: agents[0]?.id ?? 'social',
+          createdTime: '2026-12-24T10:00:00Z',
+          updatedTime: '2026-12-24T10:00:00Z',
+        })
         return
       }
       await fulfillJson(route, 200, conv)
@@ -381,6 +397,18 @@ export async function setupMockBackend(page: Page, options: MockBackendOptions =
       }
 
       await route.fulfill({ status: 204, headers: corsHeaders() })
+      return
+    }
+
+    // Resume interrupt
+    const resumeMatch = path.match(/^\/v1\/(conversation|session)\/([^/]+)\/resume$/)
+    if (resumeMatch && method === 'POST') {
+      const kind = resumeMatch[1]
+      if (kind === 'conversation' && legacyBackend) {
+        await fulfillJson(route, 404, { code: '404', message: 'Not found' })
+        return
+      }
+      await route.fulfill({ status: 202, headers: corsHeaders() })
       return
     }
 
