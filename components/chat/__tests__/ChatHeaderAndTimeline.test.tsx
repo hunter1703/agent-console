@@ -56,6 +56,24 @@ describe('ChatHeader and ChatTimeline helpers', () => {
     expect(mockPush).toHaveBeenCalledWith('/dashboard')
   })
 
+  it('shows generated conversation title in ChatHeader once available instead of Untitled Conversation', () => {
+    const { rerender } = render(
+      <ChatHeader
+        displayAgent={{ id: 'agent-1', name: 'Marketing Helper', description: 'Plans posts' }}
+        session={{ id: 'conv-1', name: 'Untitled Conversation' }}
+      />
+    )
+    expect(screen.getByRole('heading', { name: 'Chat with Marketing Helper' })).toBeInTheDocument()
+
+    rerender(
+      <ChatHeader
+        displayAgent={{ id: 'agent-1', name: 'Marketing Helper', description: 'Plans posts' }}
+        session={{ id: 'conv-1', name: 'Diwali Campaign Plan' }}
+      />
+    )
+    expect(screen.getByRole('heading', { name: 'Diwali Campaign Plan' })).toBeInTheDocument()
+  })
+
   it('estimates stable virtualized sizes by timeline item type', () => {
     expect(getTimelineItemEstimatedSize('message')).toBe(110)
     expect(getTimelineItemEstimatedSize('tool_call')).toBe(76)

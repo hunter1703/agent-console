@@ -21,8 +21,10 @@ import {
 import type { Agent, Session } from '@/lib/api/types'
 import { useAgentInfo } from '@/lib/hooks/useAgentInfo'
 import { useAgentNameResolver } from '@/lib/hooks/useAgentNameResolver'
+import { useConversationTitleSync } from '@/lib/hooks/useConversationTitleSync'
 import { useSessionStream } from '@/lib/hooks/useSessionStream'
 import { queryKeys } from '@/lib/query/client'
+import { isUntitledConversationName } from '@/lib/utils/displayConversationName'
 import {
   type ChatSession,
   useActiveSession,
@@ -189,8 +191,11 @@ export function useChatController() {
 
   // Set page title with immediate document.title update as fallback
   useEffect(() => {
+    const resolvedSessionName = session?.name ?? activeSession?.name
     let title = 'Chat'
-    if (agent) {
+    if (resolvedSessionName && !isUntitledConversationName(resolvedSessionName)) {
+      title = resolvedSessionName
+    } else if (agent) {
       title = `Chat with ${agent.name}`
     } else if (session) {
       title = `Session ${session.name}`
@@ -212,7 +217,13 @@ export function useChatController() {
     ]
 
     return () => timers.forEach(clearTimeout)
-  }, [agent, session, setPageTitle])
+  }, [agent, session, activeSession?.name, setPageTitle])
+
+  useConversationTitleSync({
+    sessionId: currentSessionId,
+    currentName: session?.name ?? activeSession?.name,
+    runFinishedCount: activeSession?.runFinishedCount ?? 0,
+  })
 
   const { markNavigatingToSession } = useSessionStream(session as Session | undefined, sessionId)
 
@@ -276,7 +287,7 @@ export function useChatController() {
           const newSession: ChatSession = {
             sessionId: newSessionId,
             agentId: targetAgentId || '',
-            name: `Chat with ${agent?.name || 'Agent'}`,
+            name: '',
             messages: [],
             isStreaming: false,
             connectionStatus: 'disconnected' as const,

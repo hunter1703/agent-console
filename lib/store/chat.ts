@@ -45,6 +45,8 @@ export interface ChatSession extends Session {
   lastRunError?: string
   /** True when the user stopped the current run manually (suppresses failure UI). */
   userStoppedRun?: boolean
+  /** Count of root runs completed for this session in the current lifecycle. */
+  runFinishedCount?: number
   typingIndicator?: {
     visible: boolean
     agentName?: string

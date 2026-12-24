@@ -4,7 +4,10 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/common/Button'
 import { TokenUsageBadge } from '@/components/chat/TokenUsageBadge'
 import { getAgentDisplayName } from '@/lib/hooks/useAgentInfo'
-import { displayConversationName } from '@/lib/utils/displayConversationName'
+import {
+  displayConversationName,
+  isUntitledConversationName,
+} from '@/lib/utils/displayConversationName'
 import type { Agent, Session } from '@/lib/api/types'
 import type { TokenUsagePayload } from '@/lib/sse/events'
 
@@ -22,6 +25,18 @@ export function ChatHeader({
   hasSidebarExpandButton = true,
 }: ChatHeaderProps) {
   const router = useRouter()
+  const hasRealSessionTitle = Boolean(
+    session?.name &&
+      !isUntitledConversationName(session.name) &&
+      !session.name.startsWith('Chat with ')
+  )
+  const headingTitle = hasRealSessionTitle
+    ? session!.name
+    : displayAgent
+      ? `Chat with ${getAgentDisplayName(displayAgent)}`
+      : session
+        ? displayConversationName(session.name)
+        : 'Chat'
 
   return (
     <header className="flex-shrink-0 border-b border-border-subtle bg-surface">
@@ -29,11 +44,7 @@ export function ChatHeader({
         <div className="flex items-center justify-between gap-3">
           <div className={`flex-1 min-w-0 ${hasSidebarExpandButton ? 'pl-11 md:pl-0' : ''}`}>
             <h1 className="text-xl font-semibold text-text-primary truncate">
-              {displayAgent
-                ? `Chat with ${getAgentDisplayName(displayAgent)}`
-                : session
-                  ? displayConversationName(session.name)
-                  : 'Chat'}
+              {headingTitle}
             </h1>
             {displayAgent?.description && (
               <p className="text-sm text-text-tertiary mt-1 line-clamp-2">

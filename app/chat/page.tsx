@@ -96,7 +96,7 @@ function ChatPageContent() {
       >
         <ChatHeader
           displayAgent={chat.displayAgent}
-          session={chat.session}
+          session={chat.session ?? chat.activeSession}
           modelCallUsage={chat.activeSession?.modelCallUsage}
           hasSidebarExpandButton={!chat.isMobileSidebarOpen}
         />

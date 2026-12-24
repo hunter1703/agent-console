@@ -15,3 +15,13 @@ export function displayConversationName(
 
   return trimmed
 }
+
+/**
+ * True when a conversation name is empty or still uses the backend's untitled placeholder.
+ */
+export function isUntitledConversationName(name?: string | null): boolean {
+  const trimmed = typeof name === 'string' ? name.trim() : ''
+  if (!trimmed) return true
+  const lower = trimmed.toLowerCase()
+  return lower === 'untitled conversation' || lower === 'untitled session'
+}

@@ -295,7 +295,7 @@ export class AGUIEventHandler {
       const now = new Date().toISOString()
       chatStore.addSession({
         id: sessionId,
-        name: 'New chat',
+        name: '',
         sessionId,
         agentId: runAgentId || '',
         messages: [],
@@ -343,6 +343,7 @@ export class AGUIEventHandler {
     if (eventRunId && this.childRunIds.has(eventRunId)) {
       return
     }
+    const wasAlreadyFinished = Boolean(eventRunId && this.isRunFinished(sessionId, eventRunId))
     if (eventRunId) {
       this.markRunFinished(sessionId, eventRunId)
     }
@@ -373,6 +374,9 @@ export class AGUIEventHandler {
     chatStore.updateSession(sessionId, {
       isStreaming: false,
       lastActivity: new Date().toISOString(),
+      ...(wasAlreadyFinished
+        ? {}
+        : { runFinishedCount: (session?.runFinishedCount ?? 0) + 1 }),
     })
   }
 
