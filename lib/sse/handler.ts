@@ -104,6 +104,13 @@ export class AGUIEventHandler {
   private activeRunIds: Map<string, string> = new Map()
   // Per-session set of root run ids that have already completed/failed.
   private finishedRunIds: Map<string, Set<string>> = new Map()
+  // Tracks per-(source, rawMessageId) accumulation so two interleaved sources never double-append.
+  private sourceMessageBuffers: Map<
+    string,
+    { sessionId: string; canonicalId: string; role: 'user' | 'assistant' | 'system'; content: string }
+  > = new Map()
+  // Maps canonicalId → the active source buffer key currently driving chatStore.streamingMessages.
+  private primaryMessageSourceKey: Map<string, string> = new Map()
 
   private getChatStore() {
     return useChatStore.getState()
@@ -139,6 +146,12 @@ export class AGUIEventHandler {
     this.currentRunIds.delete(sessionId)
     this.activeRunIds.delete(sessionId)
     this.finishedRunIds.delete(sessionId)
+    for (const [key, buf] of this.sourceMessageBuffers.entries()) {
+      if (buf.sessionId === sessionId) {
+        this.sourceMessageBuffers.delete(key)
+        this.primaryMessageSourceKey.delete(buf.canonicalId)
+      }
+    }
     // Clear run→agent mappings for this session's runs
     // (we can't easily scope by session, so we clear all — safe since streams are per-session)
     this.runAgentIds.clear()
@@ -175,17 +188,17 @@ export class AGUIEventHandler {
    * source: harmless on an already-unique live stream, and load-bearing when a dropped invoke
    * stream falls back to a GET stream reconnect mid-conversation.
    */
-  handleEvent(rawData: string, sessionId: string): void {
+  handleEvent(rawData: string, sessionId: string, sourceId = 'default'): void {
     const aguiEvent = parseAGUIEvent(rawData)
     if (!aguiEvent) return
     try {
-      this.processEvent(aguiEvent, sessionId)
+      this.processEvent(aguiEvent, sessionId, sourceId)
     } catch (error) {
       console.error('Error processing AGUI event:', error, aguiEvent)
     }
   }
 
-  private processEvent(event: AGUIEvent, sessionId: string): void {
+  private processEvent(event: AGUIEvent, sessionId: string, sourceId = 'default'): void {
     if (process.env.NODE_ENV === 'development') {
       console.log('AGUI Event:', event.type, event)
     }
@@ -218,11 +231,11 @@ export class AGUIEventHandler {
     } else if (isTextMessageStartEvent(event)) {
       // Not gated by seenMessage: a START always (re)initializes the streaming buffer for
       // its canonical id. This is required for replay correctness — see handleTextMessageStart.
-      this.handleTextMessageStart(event, sessionId)
+      this.handleTextMessageStart(event, sessionId, sourceId)
     } else if (isTextMessageChunkEvent(event)) {
-      this.handleTextMessageChunk(event, sessionId)
+      this.handleTextMessageChunk(event, sessionId, sourceId)
     } else if (isTextMessageEndEvent(event)) {
-      this.handleTextMessageEnd(event, sessionId)
+      this.handleTextMessageEnd(event, sessionId, sourceId)
     } else if (isToolCallStartEvent(event)) {
       if (this.seenToolCall(sessionId, event.toolCallId)) return
       this.handleToolCallStart(event, sessionId)
@@ -432,7 +445,7 @@ export class AGUIEventHandler {
     chatStore.updateSession(sessionId, { lastActivity: now })
   }
 
-  private handleTextMessageStart(event: TextMessageStartEvent, sessionId: string): void {
+  private handleTextMessageStart(event: TextMessageStartEvent, sessionId: string, sourceId = 'default'): void {
     if (!isTextMessageStartEvent(event)) return
 
     const chatStore = this.getChatStore()
@@ -458,13 +471,31 @@ export class AGUIEventHandler {
     // is checked before committed messages when rendering) — so this is a no-op instead.
     const session = chatStore.sessions[sessionId]
     const alreadyCommitted = session?.messages.some((m) => (m.messageId || m.id) === messageId)
-    if (alreadyCommitted) return
+    if (alreadyCommitted) {
+      for (const [key, buf] of this.sourceMessageBuffers.entries()) {
+        if (buf.sessionId === sessionId && buf.canonicalId === messageId) {
+          this.sourceMessageBuffers.delete(key)
+        }
+      }
+      this.primaryMessageSourceKey.delete(messageId)
+      return
+    }
 
-    // Always (re)initialize the buffer, even if a stale partial one exists for this id —
-    // a START event means "here comes this message's content from the top," and the
-    // replay resends the full accumulated text as one shot rather than the missing
-    // remainder, so appending onto old partial content would duplicate/garble it.
-    chatStore.startStreamingMessage(messageId, role)
+    const bufferKey = `${sourceId}:${event.messageId}`
+    this.sourceMessageBuffers.set(bufferKey, {
+      sessionId,
+      canonicalId: messageId,
+      role,
+      content: '',
+    })
+
+    const existingPrimary = this.primaryMessageSourceKey.get(messageId)
+    if (!existingPrimary || existingPrimary === bufferKey) {
+      // Primary source (first seen for this uncommitted message, or same source re-initializing
+      // after a dropped partial stream) drives the visible streaming buffer.
+      this.primaryMessageSourceKey.set(messageId, bufferKey)
+      chatStore.startStreamingMessage(messageId, role)
+    }
 
     const updates: Partial<ChatSession> = { connectionStatus: 'connected' }
     if (role !== 'user' && role !== 'system') updates.isStreaming = true
@@ -477,7 +508,7 @@ export class AGUIEventHandler {
     }
   }
 
-  private handleTextMessageChunk(event: TextMessageChunkEvent, sessionId: string): void {
+  private handleTextMessageChunk(event: TextMessageChunkEvent, sessionId: string, sourceId = 'default'): void {
     if (!isTextMessageChunkEvent(event)) return
 
     // delta may be null for image-only user messages replayed from the backend
@@ -485,7 +516,16 @@ export class AGUIEventHandler {
 
     const chatStore = this.getChatStore()
     const messageId = canonicalStreamId(event.messageId)
-    const isActiveStream = Boolean(chatStore.streamingMessages[messageId])
+    const bufferKey = `${sourceId}:${event.messageId}`
+    const sourceBuffer = this.sourceMessageBuffers.get(bufferKey)
+    if (sourceBuffer) {
+      sourceBuffer.content += event.delta
+    }
+
+    const isPrimarySource =
+      !this.primaryMessageSourceKey.has(messageId) ||
+      this.primaryMessageSourceKey.get(messageId) === bufferKey
+    const isActiveStream = Boolean(chatStore.streamingMessages[messageId]) && isPrimarySource
     if (isActiveStream) {
       chatStore.appendToStreamingMessage(messageId, event.delta)
     }
@@ -505,17 +545,19 @@ export class AGUIEventHandler {
     chatStore.updateSession(sessionId, updates)
   }
 
-  private handleTextMessageEnd(event: TextMessageEndEvent, sessionId: string): void {
+  private handleTextMessageEnd(event: TextMessageEndEvent, sessionId: string, sourceId = 'default'): void {
     if (!isTextMessageEndEvent(event)) return
 
     const chatStore = this.getChatStore()
     const messageId = canonicalStreamId(event.messageId)
+    const bufferKey = `${sourceId}:${event.messageId}`
+    const sourceBuffer = this.sourceMessageBuffers.get(bufferKey)
     const streamingMessage = chatStore.streamingMessages[messageId]
 
     if (streamingMessage) {
       chatStore.completeStreamingMessage(messageId)
 
-      const rawContent = event.content || streamingMessage.content
+      const rawContent = event.content || sourceBuffer?.content || streamingMessage.content
       const finalContent = cleanMessageContent(rawContent)
       const eventTime = event.timestamp
         ? new Date(event.timestamp).toISOString()
@@ -585,6 +627,13 @@ export class AGUIEventHandler {
         }
       }
     }
+
+    for (const [key, buf] of this.sourceMessageBuffers.entries()) {
+      if (buf.sessionId === sessionId && buf.canonicalId === messageId) {
+        this.sourceMessageBuffers.delete(key)
+      }
+    }
+    this.primaryMessageSourceKey.delete(messageId)
   }
 
   private handleToolCallStart(event: ToolCallStartEvent, sessionId: string): void {

@@ -438,6 +438,12 @@ export interface InvokeStreamCallbacks {
   /** Called for every raw SSE event string in sequence. */
   onEvent: (rawData: string, sessionId: string) => void
   onError?: (error: Error) => void
+  /**
+   * When true (queued follow-up while another stream is already open for this conversation),
+   * read `X-Message-Id` from the response headers and immediately cancel the response body
+   * instead of consuming/applying a second SSE stream.
+   */
+  headerOnly?: boolean
 }
 
 /**
@@ -495,7 +501,7 @@ export async function invokeAgentStream(
       credentials: 'include',
     })
 
-    if (!response.ok || !response.body) {
+    if (!response.ok) {
       const text = await response.text().catch(() => '')
       throw new Error(`Invoke failed: HTTP ${response.status}${text ? ` — ${text}` : ''}`)
     }
@@ -505,6 +511,15 @@ export async function invokeAgentStream(
     // body lets the caller adopt that id for its optimistic message up front.
     const messageId = response.headers.get('X-Message-Id')
     if (messageId) callbacks.onMessageId?.(messageId)
+
+    if (callbacks.headerOnly) {
+      await response.body?.cancel().catch(() => {})
+      return
+    }
+
+    if (!response.body) {
+      throw new Error(`Invoke failed: HTTP ${response.status} — empty response body`)
+    }
 
     const stream = await createAGUIStream(response.body)
     let resolvedSessionId: string | null = null

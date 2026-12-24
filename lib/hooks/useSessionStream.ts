@@ -184,7 +184,7 @@ export function useSessionStream(
               console.log('Opening SSE stream for session:', session.id, 'status:', session.status)
             }
             const stream = openManagedSessionStream(session.id, {
-              onEvent: (rawData) => eventHandler.handleEvent(rawData, session.id),
+              onEvent: (rawData) => eventHandler.handleEvent(rawData, session.id, 'managed'),
               onStatusChange: (status) => {
                 useChatStore.getState().updateSession(session.id, { connectionStatus: status })
                 // Only commit partial streaming text as "final" once reconnection attempts are
@@ -197,7 +197,10 @@ export function useSessionStream(
                   useChatStore.getState().commitIncompleteStreamingMessages(session.id)
                 }
               },
-              shouldReconnect: () => useChatStore.getState().sessions[session.id]?.isStreaming === true,
+              shouldReconnect: () => {
+                const s = useChatStore.getState().sessions[session.id]
+                return s?.isStreaming === true || (s?.queuedMessageIds?.length ?? 0) > 0
+              },
             })
 
             if (isSuperseded()) {

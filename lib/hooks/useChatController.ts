@@ -59,7 +59,7 @@ export async function reconnectToSession(sessionId: string): Promise<void> {
   const store = useChatStore.getState()
 
   const stream = openManagedSessionStream(sessionId, {
-    onEvent: (rawData) => eventHandler.handleEvent(rawData, sessionId),
+    onEvent: (rawData) => eventHandler.handleEvent(rawData, sessionId, 'managed'),
     onStatusChange: (status) => {
       useChatStore.getState().updateSession(sessionId, { connectionStatus: status })
       // Only commit partial text once reconnection is truly exhausted — see useSessionStream.ts.
@@ -67,7 +67,10 @@ export async function reconnectToSession(sessionId: string): Promise<void> {
         useChatStore.getState().commitIncompleteStreamingMessages(sessionId)
       }
     },
-    shouldReconnect: () => useChatStore.getState().sessions[sessionId]?.isStreaming === true,
+    shouldReconnect: () => {
+      const s = useChatStore.getState().sessions[sessionId]
+      return s?.isStreaming === true || (s?.queuedMessageIds?.length ?? 0) > 0
+    },
   })
   store.setSSEConnection(stream)
 }
@@ -385,8 +388,9 @@ export function useChatController() {
                 }
               },
               onEvent: (rawData, sid) => {
-                eventHandler.handleEvent(rawData, sid)
+                eventHandler.handleEvent(rawData, sid, 'invoke')
               },
+              headerOnly: isQueueingFollowUp,
               onError: (err) => {
                 const now = new Date().toISOString()
                 const id = `error-${Date.now()}`
@@ -405,6 +409,26 @@ export function useChatController() {
             },
             abortController.signal
           )
+
+          // If the primary stream finished while follow-up messages are still queued,
+          // immediately open the single managed conversation stream (full replay, not liveOnly)
+          // so those queued messages' answers arrive cleanly from one source.
+          if (
+            !isQueueingFollowUp &&
+            !abortController.signal.aborted &&
+            targetSessionId &&
+            !targetSessionId.startsWith('session-')
+          ) {
+            const latestState = useChatStore.getState()
+            const latestSession = latestState.sessions[targetSessionId]
+            const hasQueued = (latestSession?.queuedMessageIds?.length ?? 0) > 0
+            const hasOpenStream = Boolean(
+              latestState.sseConnection && latestState.sseConnection.readyState !== 2
+            )
+            if (hasQueued && !hasOpenStream && sendGenerationRef.current === myGeneration) {
+              await reconnectToSession(targetSessionId)
+            }
+          }
         } catch (apiError: unknown) {
           if (abortController.signal.aborted) {
             return
