@@ -35,10 +35,12 @@ async function globalSetup(config: FullConfig) {
     }
 
     if (!backendAvailable) {
-      console.error('❌ Agent Engine backend is not available at localhost:8080')
-      console.error('Please start the Agent Engine before running tests:')
-      console.error('  cd agent-engine && ./gradlew bootRun')
-      process.exit(1)
+      if (process.env.REQUIRE_LIVE_BACKEND === '1') {
+        console.error('❌ Agent Engine backend is not available at localhost:8080')
+        process.exit(1)
+      }
+      console.log('ℹ️  Agent Engine backend not running at localhost:8080 — mocked E2E tests will use page.route()')
+      return
     }
 
     // Check if frontend is available

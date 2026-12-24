@@ -375,6 +375,10 @@ export class AGUIEventHandler {
       isStreaming: false,
       lastRunFailed: false,
       lastRunError: undefined,
+      status:
+        session?.status === 'INIT' || session?.status === 'RUNNING'
+          ? undefined
+          : session?.status,
       lastActivity: new Date().toISOString(),
       ...(wasAlreadyFinished
         ? {}
@@ -426,6 +430,10 @@ export class AGUIEventHandler {
       isStreaming: false,
       lastRunFailed: existing?.userStoppedRun ? false : true,
       lastRunError: rawMessage,
+      status:
+        existing?.status === 'INIT' || existing?.status === 'RUNNING'
+          ? undefined
+          : existing?.status,
       lastActivity: now,
     })
   }

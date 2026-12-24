@@ -18,12 +18,12 @@ export default defineConfig({
   /* Retry on CI and locally for production reliability */
   retries: process.env.CI ? 3 : 2,
   
-  /* Maximum parallel workers for speed (12 max to avoid system overload) */
-  workers: process.env.CI ? 4 : 12,
+  /* Cap local workers so Next.js dev server compilation is never starved */
+  workers: process.env.CI ? 4 : 3,
   
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: [
-    ['html'],
+    ['html', { open: 'never' }],
     ['json', { outputFile: 'test-results/results.json' }],
     ['junit', { outputFile: 'test-results/results.xml' }],
     ['line']

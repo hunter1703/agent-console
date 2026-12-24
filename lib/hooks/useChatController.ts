@@ -293,7 +293,6 @@ export function useChatController() {
             connectionStatus: 'disconnected' as const,
             lastActivity: new Date().toISOString(),
             id: newSessionId,
-            status: 'INIT' as const,
             messageCount: 0,
             createdTime: new Date().toISOString(),
             updatedTime: new Date().toISOString(),
@@ -421,9 +420,9 @@ export function useChatController() {
             abortController.signal
           )
 
-          // If the primary stream finished while follow-up messages are still queued,
-          // immediately open the single managed conversation stream (full replay, not liveOnly)
-          // so those queued messages' answers arrive cleanly from one source.
+          // If the primary stream finished while follow-up messages are still queued OR while the run
+          // is still in progress (e.g. proxy closed /invoke early before RUN_FINISHED),
+          // immediately open the single managed conversation stream so remaining events arrive.
           if (
             !isQueueingFollowUp &&
             !abortController.signal.aborted &&
@@ -433,10 +432,11 @@ export function useChatController() {
             const latestState = useChatStore.getState()
             const latestSession = latestState.sessions[targetSessionId]
             const hasQueued = (latestSession?.queuedMessageIds?.length ?? 0) > 0
+            const stillStreaming = latestSession?.isStreaming === true
             const hasOpenStream = Boolean(
               latestState.sseConnection && latestState.sseConnection.readyState !== 2
             )
-            if (hasQueued && !hasOpenStream && sendGenerationRef.current === myGeneration) {
+            if ((hasQueued || stillStreaming) && !hasOpenStream && sendGenerationRef.current === myGeneration) {
               await reconnectToSession(targetSessionId)
             }
           }
@@ -491,6 +491,15 @@ export function useChatController() {
   const handlePromptClick = (prompt: string) => {
     setInputValue(prompt)
   }
+
+  const allMessages = useMemo(() => messages || [], [messages])
+  const messageById = useMemo(() => {
+    const map = new Map<string, (typeof allMessages)[0]>()
+    for (const msg of allMessages) {
+      map.set(msg.messageId || msg.id, msg)
+    }
+    return map
+  }, [allMessages])
 
   const handleRetryLastMessage = () => {
     for (let i = allMessages.length - 1; i >= 0; i--) {
@@ -707,15 +716,6 @@ export function useChatController() {
     const firstInterrupt = document.querySelector('[data-interrupt-status="pending"]')
     firstInterrupt?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
-
-  const allMessages = useMemo(() => messages || [], [messages])
-  const messageById = useMemo(() => {
-    const map = new Map<string, (typeof allMessages)[0]>()
-    for (const msg of allMessages) {
-      map.set(msg.messageId || msg.id, msg)
-    }
-    return map
-  }, [allMessages])
 
   const hasValidContext = !!(sessionId || agentId)
   const hasVisibleMessages =
