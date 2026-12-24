@@ -84,9 +84,11 @@ function CopyButton({ attachment }: { attachment: MessageAttachment }) {
 }
 
 export function AttachmentPreview({ attachment, className }: AttachmentPreviewProps) {
-  const [objectUrl, setObjectUrl] = useState<string | null>(null)
-  const [error, setError] = useState(false)
-  const [loading, setLoading] = useState(false)
+  const [loadedState, setLoadedState] = useState<{
+    source: string
+    url: string | null
+    error: boolean
+  } | null>(null)
   // Tracks the latest object URL for cleanup — `objectUrl` state is still null at the
   // moment this effect is created (the fetch that resolves it is async), so a cleanup that
   // closed over `objectUrl` directly always revoked null instead of the real blob URL that
@@ -94,12 +96,14 @@ export function AttachmentPreview({ attachment, className }: AttachmentPreviewPr
   const objectUrlRef = useRef<string | null>(null)
 
   const isImage = isImageMime(attachment.mimeType)
+  const isCurrentSource = loadedState?.source === attachment.source
+  const objectUrl = isCurrentSource ? loadedState.url : null
+  const error = isCurrentSource && loadedState.error
+  const loading = isImage && !isCurrentSource
 
   useEffect(() => {
     if (!isImage) return
     let revoked = false
-    setLoading(true)
-    setError(false)
     downloadAttachment(attachment)
       .then((url) => {
         if (revoked) {
@@ -107,10 +111,13 @@ export function AttachmentPreview({ attachment, className }: AttachmentPreviewPr
           return
         }
         objectUrlRef.current = url
-        setObjectUrl(url)
+        setLoadedState({ source: attachment.source, url, error: false })
       })
-      .catch(() => { if (!revoked) setError(true) })
-      .finally(() => { if (!revoked) setLoading(false) })
+      .catch(() => {
+        if (!revoked) {
+          setLoadedState({ source: attachment.source, url: null, error: true })
+        }
+      })
     return () => {
       revoked = true
       if (objectUrlRef.current) {

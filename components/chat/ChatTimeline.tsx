@@ -239,7 +239,7 @@ export function ChatTimeline({
               ? 'You'
               : resolveAgentName(committed.metadata?.agentId as string | undefined),
           senderAvatar: committed.role === 'user' ? undefined : agentAvatar,
-          timestamp: new Date(committed.createdTime || committed.updatedTime || Date.now()),
+          timestamp: new Date(committed.createdTime || committed.updatedTime || 0),
           attachments: committed.attachments,
         }
 
@@ -255,7 +255,7 @@ export function ChatTimeline({
           ? new Date(
               (prevCommitted as { createdTime?: string; updatedTime?: string }).createdTime ||
                 (prevCommitted as { createdTime?: string; updatedTime?: string }).updatedTime ||
-                Date.now()
+                0
             ).getTime()
           : 0
         const timeDiff = prevCommitted ? props.timestamp.getTime() - prevTimestamp : Infinity

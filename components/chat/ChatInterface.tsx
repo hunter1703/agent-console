@@ -37,16 +37,7 @@ export function ChatInterface({
   // this hook's naive scrollTo(scrollHeight) doesn't know about dynamically-measured
   // item sizes and would fight the virtualizer for scroll position.
   const { containerRef } = useAutoScroll({ dependencies: scrollDependencies, enabled: !scrollRef })
-  
-  // Merge refs so both useAutoScroll and external consumers can access the scroll container
-  const setRefs = (node: HTMLDivElement) => {
-    if (containerRef) {
-      (containerRef as React.MutableRefObject<HTMLDivElement | null>).current = node
-    }
-    if (scrollRef) {
-      (scrollRef as React.MutableRefObject<HTMLDivElement | null>).current = node
-    }
-  }
+  const resolvedScrollRef = scrollRef ?? containerRef
 
   return (
     <div
@@ -64,7 +55,7 @@ export function ChatInterface({
       )}
 
       {/* Main Content Area - Scrollable messages */}
-      <div ref={setRefs} className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden relative z-10">
+      <div ref={resolvedScrollRef} className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden relative z-10">
         <div className="flex justify-center min-h-full">
           <div
             className={cn('w-full', 'px-4 md:px-6')}

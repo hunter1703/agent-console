@@ -30,22 +30,25 @@ export default function ChatPage() {
   const [isSending, setIsSending] = useState(false)
 
   useEffect(() => {
-    loadAgent()
-  }, [agentId])
-
-  const loadAgent = async () => {
-    try {
-      setIsLoading(true)
-      setError(null)
-      const agentData = await getAgent(agentId)
-      setAgent(agentData)
-    } catch (err) {
-      console.error('Failed to load agent:', err)
-      setError(err instanceof Error ? err.message : 'Failed to load agent')
-    } finally {
-      setIsLoading(false)
+    let active = true
+    const fetchAgent = async () => {
+      try {
+        setIsLoading(true)
+        setError(null)
+        const agentData = await getAgent(agentId)
+        if (active) setAgent(agentData)
+      } catch (err) {
+        console.error('Failed to load agent:', err)
+        if (active) setError(err instanceof Error ? err.message : 'Failed to load agent')
+      } finally {
+        if (active) setIsLoading(false)
+      }
     }
-  }
+    void fetchAgent()
+    return () => {
+      active = false
+    }
+  }, [agentId])
 
   const handleSendMessage = async () => {
     if (!message.trim() || isSending) return

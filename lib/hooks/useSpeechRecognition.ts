@@ -75,7 +75,9 @@ export function useSpeechRecognition({ onFinalTranscript }: UseSpeechRecognition
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null)
   const onTranscriptRef = useRef(onFinalTranscript)
-  onTranscriptRef.current = onFinalTranscript
+  useEffect(() => {
+    onTranscriptRef.current = onFinalTranscript
+  }, [onFinalTranscript])
 
   const isSupported = typeof window !== 'undefined' && getSpeechRecognitionConstructor() !== null
 

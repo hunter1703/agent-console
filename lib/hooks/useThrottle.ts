@@ -31,18 +31,25 @@ interface UseThrottleOptions {
 export function useThrottle<T>(value: T, options: UseThrottleOptions = {}): T {
   const { interval = 300, leading = true, trailing = true } = options
   const [throttledValue, setThrottledValue] = useState<T>(value)
-  const lastRan = useRef<number>(Date.now())
+  const lastRan = useRef<number>(0)
   const timeoutRef = useRef<NodeJS.Timeout | undefined>(undefined)
 
   useEffect(() => {
+    if (lastRan.current === 0) {
+      lastRan.current = Date.now()
+      return
+    }
+
     const now = Date.now()
     const timeSinceLastRan = now - lastRan.current
 
     if (timeSinceLastRan >= interval) {
       // Leading edge
       if (leading) {
-        setThrottledValue(value)
-        lastRan.current = now
+        timeoutRef.current = setTimeout(() => {
+          setThrottledValue(value)
+          lastRan.current = Date.now()
+        }, 0)
       }
     } else {
       // Trailing edge

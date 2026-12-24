@@ -17,12 +17,12 @@ import { Transition } from 'framer-motion'
 import { springPresets } from '@/lib/constants/animations'
 
 export function useReducedMotion() {
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false)
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
 
   useEffect(() => {
-    // Check initial preference
     const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
-    setPrefersReducedMotion(mediaQuery.matches)
 
     // Listen for changes
     const handleChange = (event: MediaQueryListEvent) => {

@@ -17,7 +17,9 @@ export function useCountUp(
   duration: number = 800
 ): number {
   const [count, setCount] = useState(0)
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false)
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
   const frameRef = useRef<number | undefined>(undefined)
   const startTimeRef = useRef<number | undefined>(undefined)
   const startValueRef = useRef(0)
@@ -25,8 +27,6 @@ export function useCountUp(
   // Check for reduced motion preference
   useEffect(() => {
     const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
-    setPrefersReducedMotion(mediaQuery.matches)
-
     const handleChange = (e: MediaQueryListEvent) => {
       setPrefersReducedMotion(e.matches)
     }
@@ -36,9 +36,8 @@ export function useCountUp(
   }, [])
 
   useEffect(() => {
-    // If reduced motion, set immediately
+    // If reduced motion, skip animation frames
     if (prefersReducedMotion) {
-      setCount(target)
       return
     }
 
@@ -83,5 +82,5 @@ export function useCountUp(
     }
   }, [target, duration, prefersReducedMotion])
 
-  return count
+  return prefersReducedMotion ? target : count
 }

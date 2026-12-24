@@ -6,7 +6,7 @@
 
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 interface UseDebounceOptions {
   /**
@@ -25,14 +25,13 @@ interface UseDebounceOptions {
 export function useDebounce<T>(value: T, options: UseDebounceOptions = {}): T {
   const { delay = 300, leading = false } = options
   const [debouncedValue, setDebouncedValue] = useState<T>(value)
-  const [isFirstRun, setIsFirstRun] = useState(true)
+  const isFirstRunRef = useRef(true)
 
   useEffect(() => {
     // Handle leading edge
-    if (leading && isFirstRun) {
-      setDebouncedValue(value)
-      setIsFirstRun(false)
-      return
+    if (isFirstRunRef.current) {
+      isFirstRunRef.current = false
+      if (leading) return
     }
 
     const handler = setTimeout(() => {
@@ -42,7 +41,7 @@ export function useDebounce<T>(value: T, options: UseDebounceOptions = {}): T {
     return () => {
       clearTimeout(handler)
     }
-  }, [value, delay, leading, isFirstRun])
+  }, [value, delay, leading])
 
   return debouncedValue
 }

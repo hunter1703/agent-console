@@ -46,7 +46,7 @@ export function useMemoizedTimeline(
       items.push({
         type: 'message',
         id: msg.id,
-        timestamp: new Date(msg.createdTime || Date.now()).getTime(),
+        timestamp: msg.createdTime ? new Date(msg.createdTime).getTime() : 0,
         data: msg,
       });
     });
@@ -66,7 +66,7 @@ export function useMemoizedTimeline(
       items.push({
         type: 'plan',
         id: plan.planId,
-        timestamp: plan.createdTime ? new Date(plan.createdTime).getTime() : Date.now(),
+        timestamp: plan.createdTime ? new Date(plan.createdTime).getTime() : 0,
         data: plan,
       });
     });
@@ -76,7 +76,7 @@ export function useMemoizedTimeline(
       items.push({
         type: 'interrupt',
         id: conf.interruptId,
-        timestamp: Date.now(),
+        timestamp: 0,
         data: conf,
       });
     });
@@ -204,6 +204,7 @@ export function useMemoizedSelector<T, R>(
 ): R {
   return useMemo(
     () => selector(state),
-    [selector, state, ...dependencies]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- dynamic caller-supplied dependency list
+    [selector, state, dependencies]
   );
 }

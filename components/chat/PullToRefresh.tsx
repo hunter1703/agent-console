@@ -40,17 +40,14 @@ export function PullToRefresh({
   const { shouldAnimate } = useReducedMotion()
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [showSuccess, setShowSuccess] = useState(false)
-  const [isTouchDevice, setIsTouchDevice] = useState(false)
+  const [isTouchDevice] = useState(
+    () => typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0)
+  )
   
   const containerRef = useRef<HTMLDivElement>(null)
   const pullDistance = useMotionValue(0)
   const startY = useRef(0)
   const isPulling = useRef(false)
-
-  // Check if device supports touch
-  useEffect(() => {
-    setIsTouchDevice('ontouchstart' in window || navigator.maxTouchPoints > 0)
-  }, [])
 
   // Transform pull distance to rotation for spinner
   const spinnerRotation = useTransform(

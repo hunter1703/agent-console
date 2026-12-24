@@ -59,7 +59,9 @@ export function MessageInput({
   // from the render it was created on, which meant attachments added after mount were
   // never revoked on unmount.
   const attachmentsRef = useRef(attachments)
-  attachmentsRef.current = attachments
+  useEffect(() => {
+    attachmentsRef.current = attachments
+  }, [attachments])
   const [isProcessingFile, setIsProcessingFile] = useState(false)
   const [isDragOver, setIsDragOver] = useState(false)
 

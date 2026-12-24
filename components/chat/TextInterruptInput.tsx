@@ -26,10 +26,12 @@ export function TextInterruptInput({
   const [showConfetti, setShowConfetti] = useState(false)
 
   useEffect(() => {
-    if (isAnswered) {
-      setShowConfetti(true)
-      const t = setTimeout(() => setShowConfetti(false), 2500)
-      return () => clearTimeout(t)
+    if (!isAnswered) return
+    const startTimer = setTimeout(() => setShowConfetti(true), 0)
+    const hideTimer = setTimeout(() => setShowConfetti(false), 2500)
+    return () => {
+      clearTimeout(startTimer)
+      clearTimeout(hideTimer)
     }
   }, [isAnswered])
 

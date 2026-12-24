@@ -100,7 +100,7 @@ export function ChatSidebar({
                 candidateLastMessage !== sessionTitle
                   ? candidateLastMessage
                   : undefined,
-              lastActivity: new Date(s.updatedTime || s.createdTime || Date.now()),
+              lastActivity: new Date(s.updatedTime || s.createdTime || 0),
             }
           })}
           activeSessionId={activeSessionId}

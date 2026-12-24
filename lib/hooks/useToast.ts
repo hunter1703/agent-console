@@ -15,6 +15,10 @@ let toastId = 0
 export function useToast() {
   const [toasts, setToasts] = useState<ToastProps[]>([])
 
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((toast) => toast.id !== id))
+  }, [])
+
   const showToast = useCallback(
     (variant: ToastVariant, message: string, duration?: number) => {
       const id = `toast-${toastId++}`
@@ -30,12 +34,8 @@ export function useToast() {
       setToasts((prev) => [...prev, toast])
       return id
     },
-    []
+    [dismissToast]
   )
-
-  const dismissToast = useCallback((id: string) => {
-    setToasts((prev) => prev.filter((toast) => toast.id !== id))
-  }, [])
 
   const dismissAll = useCallback(() => {
     setToasts([])
