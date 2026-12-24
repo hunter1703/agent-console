@@ -373,6 +373,8 @@ export class AGUIEventHandler {
     chatStore.commitIncompleteStreamingMessages(sessionId)
     chatStore.updateSession(sessionId, {
       isStreaming: false,
+      lastRunFailed: false,
+      lastRunError: undefined,
       lastActivity: new Date().toISOString(),
       ...(wasAlreadyFinished
         ? {}
@@ -807,8 +809,12 @@ export class AGUIEventHandler {
 
     if (isInterruptRequestedEvent(event)) {
       // The run stays open while the backend waits for the answer, so no RUN_FINISHED turns the
-      // streaming indicator off here: it is the user's turn.
-      chatStore.updateSession(sessionId, { isStreaming: false })
+      // streaming indicator off here: it is the user's turn. Clear any stale lastRunFailed.
+      chatStore.updateSession(sessionId, {
+        isStreaming: false,
+        lastRunFailed: false,
+        lastRunError: undefined,
+      })
       const candidateInterruptSessionId =
         (event.value as { sessionId?: string }).sessionId ??
         (event.rawEvent as { sessionId?: string } | undefined)?.sessionId ??

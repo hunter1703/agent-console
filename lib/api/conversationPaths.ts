@@ -187,6 +187,7 @@ export async function fetchWithConversationFallback(
   const response = await fetch(initialUrl, init)
 
   if (initialGeneration === 'conversation' && response.status === 404) {
+    await response.body?.cancel().catch(() => {})
     const fallbackUrl = buildUrl('session')
     const fallbackResponse = await fetch(fallbackUrl, init)
     if (fallbackResponse.status !== 404) {

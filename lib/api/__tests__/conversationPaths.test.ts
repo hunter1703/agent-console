@@ -138,6 +138,27 @@ describe('conversationPaths (S1)', () => {
     expect(getConversationApiGeneration()).toBe('conversation')
   })
 
+  it('fetchWithConversationFallback cancels the 404 response body before retrying legacy path (R6)', async () => {
+    const cancelSpy = vi.fn().mockResolvedValue(undefined)
+    const body = new ReadableStream({
+      cancel: cancelSpy,
+    })
+    const firstResponse = new Response(body, { status: 404 })
+    const bodyCancelSpy = vi.spyOn(firstResponse.body!, 'cancel')
+
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(firstResponse)
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const res = await fetchWithConversationFallback((gen) =>
+      `http://localhost:8080${conversationResumePath('conv-cancel', undefined, gen)}`
+    )
+    expect(res.response.status).toBe(204)
+    expect(bodyCancelSpy).toHaveBeenCalledTimes(1)
+  })
+
   it('resumeInterrupt passes ?sessionId= for child sessions and handles 404 fallback', async () => {
     const fetchMock = vi
       .fn<typeof fetch>()

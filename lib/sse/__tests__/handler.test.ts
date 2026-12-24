@@ -417,4 +417,50 @@ describe('AGUIEventHandler replay safety', () => {
       warnSpy.mockRestore()
     }
   })
+
+  it('clears stale lastRunFailed when a replayed RUN_FINISHED or paused interrupt replays (R6)', () => {
+    const handler = new AGUIEventHandler()
+    const author = { author: 'social' }
+
+    // Seed a session that currently holds a stale failure flag before replay settles
+    useChatStore.getState().addSession({
+      id: sessionId,
+      sessionId,
+      agentId: 'social',
+      name: 'New chat',
+      messages: [],
+      isStreaming: false,
+      lastRunFailed: true,
+      lastRunError: 'transient disconnect',
+      connectionStatus: 'connected',
+      lastActivity: new Date().toISOString(),
+      messageCount: 0,
+      createdTime: new Date().toISOString(),
+      updatedTime: new Date().toISOString(),
+      toolCalls: {},
+      corrections: {},
+      activePlan: null,
+      timeline: [],
+    })
+
+    send(handler, sessionId, { type: 'RUN_STARTED', runId: 'run-stopped', threadId: sessionId, rawEvent: author })
+    send(handler, sessionId, { type: 'RUN_FINISHED', runId: 'run-stopped', rawEvent: author })
+
+    let session = useChatStore.getState().sessions[sessionId]
+    expect(session.lastRunFailed).toBe(false)
+    expect(session.lastRunError).toBeUndefined()
+
+    // Same if stale lastRunFailed existed before a paused run's interrupt_requested replays
+    useChatStore.getState().updateSession(sessionId, { lastRunFailed: true, lastRunError: 'stale' })
+    send(handler, sessionId, {
+      type: 'CUSTOM',
+      name: 'interrupt_requested',
+      value: { interruptId: 'int-pause', question: 'Publish now?' },
+      rawEvent: author,
+    })
+
+    session = useChatStore.getState().sessions[sessionId]
+    expect(session.lastRunFailed).toBe(false)
+    expect(session.lastRunError).toBeUndefined()
+  })
 })
