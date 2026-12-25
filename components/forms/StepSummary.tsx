@@ -19,7 +19,7 @@ interface StepSummaryProps {
     }>
     isComplete: boolean
   }>
-  formData: Record<string, any>
+  formData: Record<string, unknown>
   errors: Record<string, string>
   onStepClick: (stepIndex: number) => void
 }

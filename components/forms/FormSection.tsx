@@ -12,8 +12,8 @@ interface FormSectionProps {
   fields: Array<{
     pointer: string
     field: LayoutField
-    value: any
-    onChange: (value: any) => void
+    value: unknown
+    onChange: (value: unknown) => void
     error?: string
     visible?: boolean
     disabled?: boolean
@@ -21,7 +21,7 @@ interface FormSectionProps {
   }>
   collapsible?: boolean
   defaultExpanded?: boolean
-  formData?: Record<string, any> // For passing to widgets
+  formData?: Record<string, unknown> // For passing to widgets
   allFields?: Record<string, LayoutField> // All fields from layout
 }
 

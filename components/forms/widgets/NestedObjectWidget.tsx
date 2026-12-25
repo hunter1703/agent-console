@@ -1,17 +1,17 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useMemo, useId } from 'react'
 import type { LayoutField } from '@/lib/types/schema'
 import { WidgetFactory } from './WidgetFactory'
 
 interface NestedObjectWidgetProps {
   field: LayoutField
-  value: Record<string, any> | null
-  onChange: (value: Record<string, any> | null) => void
+  value: Record<string, unknown> | null
+  onChange: (value: Record<string, unknown> | null) => void
   error?: string
   disabled?: boolean
   allFields?: Record<string, LayoutField>
-  formData?: Record<string, any>
+  formData?: Record<string, unknown>
   parentPointer?: string
 }
 
@@ -25,15 +25,13 @@ export function NestedObjectWidget({
   formData = {},
   parentPointer = '',
 }: NestedObjectWidgetProps) {
+  const widgetUid = useId()
   const objectValue = value || {}
 
   // Find nested fields for this object
   // Pattern: /parentPath/childField (not /parentPath/*/childField)
   const nestedFields = useMemo(() => {
     if (!parentPointer) return []
-
-    const pattern = `${parentPointer}/[^/]+$`
-    const regex = new RegExp(pattern.replace(/\//g, '\\/'))
 
     return Object.entries(allFields)
       .filter(([pointer]) => {
@@ -50,7 +48,7 @@ export function NestedObjectWidget({
       .sort((a, b) => a.field.order - b.field.order)
   }, [parentPointer, allFields])
 
-  const handleNestedFieldChange = (propertyName: string, newValue: any) => {
+  const handleNestedFieldChange = (propertyName: string, newValue: unknown) => {
     const newObject = {
       ...objectValue,
       [propertyName]: newValue,
@@ -68,28 +66,35 @@ export function NestedObjectWidget({
 
   return (
     <div className="space-y-4 pl-4 border-l-2 border-border-subtle">
-      {nestedFields.map(({ propertyName, field: nestedField }) => (
-        <div key={propertyName}>
-          <label className="block text-sm font-medium text-text-primary mb-2">
-            {nestedField.label}
-            {nestedField.currentAccess === 'REQUIRED' && (
-              <span className="text-error ml-1">*</span>
+      {nestedFields.map(({ propertyName, field: nestedField }) => {
+        const nestedLabelId = `nested-${widgetUid}-${propertyName}`
+        return (
+          <div key={propertyName}>
+            <label
+              id={nestedLabelId}
+              className="block text-sm font-medium text-text-primary mb-2"
+            >
+              {nestedField.label}
+              {nestedField.currentAccess === 'REQUIRED' && (
+                <span className="text-error ml-1">*</span>
+              )}
+            </label>
+            {nestedField.helpText && (
+              <p className="text-xs text-text-tertiary mb-2">{nestedField.helpText}</p>
             )}
-          </label>
-          {nestedField.helpText && (
-            <p className="text-xs text-text-tertiary mb-2">{nestedField.helpText}</p>
-          )}
-          <WidgetFactory
-            field={nestedField}
-            value={objectValue[propertyName]}
-            onChange={(newValue) => handleNestedFieldChange(propertyName, newValue)}
-            disabled={disabled || nestedField.currentAccess === 'READ_ONLY'}
-            formData={formData}
-            allFields={allFields}
-            pointer={`${parentPointer}/${propertyName}`}
-          />
-        </div>
-      ))}
+            <WidgetFactory
+              field={nestedField}
+              value={objectValue[propertyName]}
+              onChange={(newValue) => handleNestedFieldChange(propertyName, newValue)}
+              disabled={disabled || nestedField.currentAccess === 'READ_ONLY'}
+              labelId={nestedLabelId}
+              formData={formData}
+              allFields={allFields}
+              pointer={`${parentPointer}/${propertyName}`}
+            />
+          </div>
+        )
+      })}
       {error && (
         <p className="text-sm text-error mt-2">{error}</p>
       )}

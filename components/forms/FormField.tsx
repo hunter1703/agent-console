@@ -1,5 +1,6 @@
 'use client'
 
+import { useId } from 'react'
 import { motion } from 'framer-motion'
 import type { LayoutField } from '@/lib/types/schema'
 import { getFriendlyFieldLabel } from '@/lib/constants/apps'
@@ -9,13 +10,13 @@ import { FieldPresetSelector } from './FieldPresetSelector'
 interface FormFieldProps {
   pointer: string
   field: LayoutField
-  value: any
-  onChange: (value: any) => void
+  value: unknown
+  onChange: (value: unknown) => void
   error?: string
   visible?: boolean
   disabled?: boolean
   required?: boolean  // Computed from rules or access level
-  formData?: Record<string, any>
+  formData?: Record<string, unknown>
   allFields?: Record<string, LayoutField> // All fields from layout
 }
 
@@ -31,6 +32,8 @@ export function FormField({
   formData = {},
   allFields = {}
 }: FormFieldProps) {
+  const labelId = useId()
+
   if (!visible) {
     return null
   }
@@ -48,7 +51,7 @@ export function FormField({
     >
       {/* Label and Preset Selector */}
       <div className="flex items-center justify-between">
-        <label className="block">
+        <label id={labelId} className="block">
           <span className="text-sm font-medium text-text-primary">
             {getFriendlyFieldLabel(field.label)}
             {isRequired && <span className="text-error ml-1">*</span>}
@@ -77,6 +80,7 @@ export function FormField({
         onChange={onChange}
         error={error}
         disabled={isReadOnly}
+        labelId={labelId}
         formData={formData}
         allFields={allFields}
         pointer={pointer}

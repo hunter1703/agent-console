@@ -21,13 +21,27 @@ interface LookupWidgetProps {
   onChange: (value: string | string[] | null) => void
   error?: string
   disabled?: boolean
-  formData?: Record<string, any>
-  itemData?: Record<string, any>
+  formData?: Record<string, unknown>
+  itemData?: Record<string, unknown>
 }
 
 interface LookupOption {
   id: string
   name: string
+  description?: string
+}
+
+interface CatalogListResponse {
+  items?: Array<{
+    id: string
+    name?: string
+    description?: string
+  }>
+}
+
+interface CatalogItemResponse {
+  id: string
+  name?: string
   description?: string
 }
 
@@ -62,12 +76,15 @@ export function LookupWidget({
     return option.name
   }
 
-  const getByPath = (obj: any, path: string): any => {
+  const getByPath = (obj: Record<string, unknown> | undefined, path: string): unknown => {
     if (!obj || !path) return null
-    return path.split('.').reduce((acc, part) => acc?.[part], obj) ?? null
+    return path.split('.').reduce<unknown>(
+      (acc, part) => (acc && typeof acc === 'object' ? (acc as Record<string, unknown>)[part] : undefined),
+      obj
+    ) ?? null
   }
 
-  const evaluateExpression = (expr: any): any => {
+  const evaluateExpression = (expr: unknown): unknown => {
     if (typeof expr !== 'string') return expr
     if (!expr.startsWith('$')) return expr
     try {
@@ -87,13 +104,13 @@ export function LookupWidget({
     return expr
   }
 
-  const resolveLookupOptions = (): Record<string, any> | undefined => {
+  const resolveLookupOptions = (): Record<string, string> | undefined => {
     if (!field.lookup?.options) return undefined
-    const resolved: Record<string, any> = {}
+    const resolved: Record<string, string> = {}
     for (const [key, expr] of Object.entries(field.lookup.options)) {
       const val = evaluateExpression(expr)
       if (val !== null && val !== undefined && val !== '') {
-        resolved[key] = val
+        resolved[key] = String(val)
       }
     }
     return Object.keys(resolved).length > 0 ? resolved : undefined
@@ -127,14 +144,14 @@ export function LookupWidget({
         const queryParams = resolvedOptions ? '?' + new URLSearchParams(resolvedOptions).toString() : ''
         const responses = await Promise.all(
           ids.map(id => 
-            apiClient.get(`/v1/catalog/${assetType}/${id}${queryParams}`)
+            apiClient.get<CatalogItemResponse>(`/v1/catalog/${assetType}/${id}${queryParams}`)
               .catch(() => null)
           )
         )
         
         const validOptions = responses
-          .filter(Boolean)
-          .map((item: any) => ({
+          .filter((item): item is CatalogItemResponse => Boolean(item))
+          .map((item) => ({
             id: item.id,
             name: item.name || item.id,
             description: item.description,
@@ -157,7 +174,7 @@ export function LookupWidget({
 
     try {
       const resolvedOptions = resolveLookupOptions()
-      const data: any = await apiClient.post(
+      const data = await apiClient.post<CatalogListResponse>(
         `/v1/catalog/list`,
         {
           assetType: assetType,
@@ -169,7 +186,7 @@ export function LookupWidget({
       const items = data.items || []
       
       setOptions(
-        items.map((item: any) => ({
+        items.map((item) => ({
           id: item.id,
           name: item.name || item.id,
           description: item.description,

@@ -1,22 +1,30 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useId } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Loader2, ChevronDown, ChevronRight } from 'lucide-react'
+import { Loader2, ChevronRight } from 'lucide-react'
 import { getFriendlyFieldLabel } from '@/lib/constants/apps'
-import { springPresets, fadeIn, slideDown } from '@/lib/constants/animations'
+import { springPresets, slideDown } from '@/lib/constants/animations'
 import type { LayoutField, BuilderDefinition } from '@/lib/types/schema'
 import { resolveConditionalFields } from '@/lib/utils/jsonSchemaConditions'
 import { WidgetFactory } from './WidgetFactory'
 
 interface DynamicSchemaWidgetProps {
   field: LayoutField
-  value: Record<string, any> | null
-  onChange: (value: Record<string, any> | null) => void
+  value: Record<string, unknown> | null
+  onChange: (value: Record<string, unknown> | null) => void
   error?: string
   disabled?: boolean
-  formData: Record<string, any> // Parent form data for expression evaluation
-  itemData?: Record<string, any> // Current collection item data for $item expressions
+  formData: Record<string, unknown> // Parent form data for expression evaluation
+  itemData?: Record<string, unknown> // Current collection item data for $item expressions
+}
+
+interface JsonSchemaPropDefinition {
+  type?: string
+  enum?: unknown[]
+  default?: unknown
+  description?: string
+  title?: string
 }
 
 export function DynamicSchemaWidget({ 
@@ -28,6 +36,7 @@ export function DynamicSchemaWidget({
   formData,
   itemData
 }: DynamicSchemaWidgetProps) {
+  const widgetUid = useId()
   const [isExpanded, setIsExpanded] = useState(true)
   const [isLoading, setIsLoading] = useState(false)
   const [nestedSchema, setNestedSchema] = useState<BuilderDefinition | null>(null)
@@ -36,8 +45,8 @@ export function DynamicSchemaWidget({
   const dynamicSchema = field.dynamicSchema
 
   // Helper to render a field from raw JSON Schema
-  const renderSchemaField = (propName: string, propSchema: any, fieldValue: any, isRequired: boolean) => {
-    const handleChange = (newValue: any) => {
+  const renderSchemaField = (propName: string, propSchema: JsonSchemaPropDefinition, fieldValue: unknown, _isRequired: boolean) => {
+    const handleChange = (newValue: unknown) => {
       const newData = { ...(value || {}), [propName]: newValue }
       onChange(newData)
     }
@@ -46,21 +55,24 @@ export function DynamicSchemaWidget({
     const schemaType = propSchema.type
     const hasEnum = propSchema.enum && propSchema.enum.length > 0
 
-    if (hasEnum) {
+    if (hasEnum && propSchema.enum) {
       // Render as select dropdown
       return (
         <select
-          value={fieldValue || ''}
+          value={typeof fieldValue === 'string' ? fieldValue : ''}
           onChange={(e) => handleChange(e.target.value || null)}
           disabled={disabled}
           className="w-full px-3 py-2 rounded-lg border-2 border-border-subtle bg-background text-text-primary focus:outline-none focus:border-primary disabled:opacity-50"
         >
           <option value="">Select...</option>
-          {propSchema.enum.map((opt: any) => (
-            <option key={opt} value={opt}>
-              {opt}
-            </option>
-          ))}
+          {propSchema.enum.map((opt) => {
+            const optValue = String(opt)
+            return (
+              <option key={optValue} value={optValue}>
+                {optValue}
+              </option>
+            )
+          })}
         </select>
       )
     }
@@ -70,10 +82,10 @@ export function DynamicSchemaWidget({
         return (
           <input
             type="text"
-            value={fieldValue || ''}
+            value={typeof fieldValue === 'string' ? fieldValue : ''}
             onChange={(e) => handleChange(e.target.value || null)}
             disabled={disabled}
-            placeholder={propSchema.default || ''}
+            placeholder={typeof propSchema.default === 'string' ? propSchema.default : ''}
             className="w-full px-3 py-2 rounded-lg border-2 border-border-subtle bg-background text-text-primary focus:outline-none focus:border-primary disabled:opacity-50"
           />
         )
@@ -83,10 +95,10 @@ export function DynamicSchemaWidget({
         return (
           <input
             type="number"
-            value={fieldValue ?? ''}
+            value={typeof fieldValue === 'number' || typeof fieldValue === 'string' ? fieldValue : ''}
             onChange={(e) => handleChange(e.target.value ? Number(e.target.value) : null)}
             disabled={disabled}
-            placeholder={propSchema.default?.toString() || ''}
+            placeholder={propSchema.default != null ? String(propSchema.default) : ''}
             className="w-full px-3 py-2 rounded-lg border-2 border-border-subtle bg-background text-text-primary focus:outline-none focus:border-primary disabled:opacity-50"
           />
         )
@@ -96,7 +108,7 @@ export function DynamicSchemaWidget({
           <label className="flex items-center gap-2 cursor-pointer">
             <input
               type="checkbox"
-              checked={fieldValue || false}
+              checked={Boolean(fieldValue)}
               onChange={(e) => handleChange(e.target.checked)}
               disabled={disabled}
               className="w-5 h-5 rounded border-2 border-border-subtle"
@@ -145,7 +157,7 @@ export function DynamicSchemaWidget({
         return (
           <input
             type="text"
-            value={fieldValue || ''}
+            value={typeof fieldValue === 'string' ? fieldValue : ''}
             onChange={(e) => handleChange(e.target.value || null)}
             disabled={disabled}
             className="w-full px-3 py-2 rounded-lg border-2 border-border-subtle bg-background text-text-primary focus:outline-none focus:border-primary disabled:opacity-50"
@@ -154,14 +166,17 @@ export function DynamicSchemaWidget({
     }
   }
 
-  const getByPath = (obj: any, path: string): any => {
+  const getByPath = (obj: Record<string, unknown> | undefined, path: string): unknown => {
     if (!obj || !path) return null
-    return path.split('.').reduce((acc, part) => acc?.[part], obj) ?? null
+    return path.split('.').reduce<unknown>(
+      (acc, part) => (acc && typeof acc === 'object' ? (acc as Record<string, unknown>)[part] : undefined),
+      obj
+    ) ?? null
   }
 
   // Evaluate expressions in the schema config
   // Supports: $item.field, $.field, $parent.field
-  const evaluateExpression = (expr: any, itemData?: Record<string, any>): any => {
+  const evaluateExpression = (expr: unknown, currentItemData?: Record<string, unknown>): unknown => {
     if (typeof expr !== 'string') return expr
     
     // Check if it's an expression
@@ -170,7 +185,7 @@ export function DynamicSchemaWidget({
     try {
       if (expr.startsWith('$item.')) {
         // Reference to current collection item / sibling
-        return getByPath(itemData, expr.substring(6))
+        return getByPath(currentItemData, expr.substring(6))
       } else if (expr.startsWith('$parent.')) {
         // Reference to parent form data
         return getByPath(formData, expr.substring(8))
@@ -200,7 +215,7 @@ export function DynamicSchemaWidget({
 
       try {
         // Build request body with evaluated expressions
-        const body: Record<string, any> = {}
+        const body: Record<string, unknown> = {}
         
         if (dynamicSchema.body) {
           Object.entries(dynamicSchema.body).forEach(([key, val]) => {
@@ -351,9 +366,13 @@ export function DynamicSchemaWidget({
                           const isRequired =
                             fieldDef.currentAccess === 'REQUIRED' || conditions.required.has(fieldName)
 
+                          const dynamicLabelId = `dynamic-${widgetUid}-${fieldName}`
                           return (
                             <div key={pointer}>
-                              <label className="block text-sm font-medium text-text-primary mb-2">
+                              <label
+                                id={dynamicLabelId}
+                                className="block text-sm font-medium text-text-primary mb-2"
+                              >
                                 {getFriendlyFieldLabel(fieldDef.label)}
                                 {isRequired && <span className="text-error ml-1">*</span>}
                               </label>
@@ -365,6 +384,7 @@ export function DynamicSchemaWidget({
                                   onChange(newData)
                                 }}
                                 disabled={disabled || fieldDef.currentAccess === 'READ_ONLY'}
+                                labelId={dynamicLabelId}
                                 formData={formData}
                                 allFields={nestedSchema.layout?.fields}
                                 pointer={pointer}
@@ -377,7 +397,8 @@ export function DynamicSchemaWidget({
                 ) : (
                       // Render from raw JSON Schema properties
                       <div className="space-y-4">
-                        {schemaProperties.map(([propName, propSchema]: [string, any]) => {
+                        {schemaProperties.map(([propName, rawPropSchema]) => {
+                          const propSchema = (typeof rawPropSchema === 'object' && rawPropSchema !== null ? rawPropSchema : {}) as JsonSchemaPropDefinition
                           const fieldValue = value?.[propName]
                           const isRequired = nestedSchema.schema.required?.includes(propName) ?? false
                           

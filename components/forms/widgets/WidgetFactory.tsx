@@ -1,9 +1,12 @@
 'use client'
 
 import type { LayoutField } from '@/lib/types/schema'
+import { useAuthStore } from '@/lib/store/auth'
+import { isAdminUser } from '@/lib/utils/roles'
 import { TextWidget } from './TextWidget'
 import { NumberWidget } from './NumberWidget'
 import { SelectWidget } from './SelectWidget'
+import { RadioWidget } from './RadioWidget'
 import { SwitchWidget } from './SwitchWidget'
 import { LookupWidget } from './LookupWidget'
 import { DynamicSchemaWidget } from './DynamicSchemaWidget'
@@ -13,14 +16,15 @@ import { NestedObjectWidget } from './NestedObjectWidget'
 
 interface WidgetFactoryProps {
   field: LayoutField
-  value: any
-  onChange: (value: any) => void
+  value: unknown
+  onChange: (value: unknown) => void
   error?: string
   disabled?: boolean
-  formData?: Record<string, any> // For dynamic schema expression evaluation
+  labelId?: string
+  formData?: Record<string, unknown> // For dynamic schema expression evaluation
   allFields?: Record<string, LayoutField> // All fields from layout for collection nested fields
   pointer?: string // JSON pointer to this field
-  itemData?: Record<string, any> // Current collection item data for $item expressions
+  itemData?: Record<string, unknown> // Current collection item data for $item expressions
 }
 
 export function WidgetFactory({ 
@@ -29,11 +33,16 @@ export function WidgetFactory({
   onChange, 
   error, 
   disabled, 
+  labelId,
   formData = {},
   allFields = {},
   pointer = '',
   itemData
 }: WidgetFactoryProps) {
+  const user = useAuthStore((state) => state.user)
+  const roleIds = useAuthStore((state) => state.roleIds)
+  const isAdmin = isAdminUser(roleIds, user)
+
   // Handle collection fields
   if (field.collection) {
     // If it's a multi-select lookup, don't use CollectionWidget, let LookupWidget handle it directly
@@ -43,8 +52,8 @@ export function WidgetFactory({
       return (
         <CollectionWidget
           field={field}
-          value={value}
-          onChange={onChange}
+          value={Array.isArray(value) || (value && typeof value === 'object') ? (value as unknown[]) : null}
+          onChange={onChange as (val: unknown[] | null) => void}
           error={error}
           disabled={disabled}
           allFields={allFields}
@@ -68,7 +77,7 @@ export function WidgetFactory({
       return (
         <TextWidget
           field={{ ...field, widget: 'TEXT' }}
-          value={value}
+          value={typeof value === 'string' ? value : value == null ? '' : String(value)}
           onChange={onChange}
           error={error}
           disabled={disabled}
@@ -79,8 +88,8 @@ export function WidgetFactory({
     return (
       <NestedObjectWidget
         field={field}
-        value={value}
-        onChange={onChange}
+        value={value && typeof value === 'object' ? (value as Record<string, unknown>) : null}
+        onChange={onChange as (val: Record<string, unknown> | null) => void}
         error={error}
         disabled={disabled}
         allFields={allFields}
@@ -96,7 +105,7 @@ export function WidgetFactory({
       return (
         <TextWidget
           field={field}
-          value={value}
+          value={typeof value === 'string' ? value : value == null ? '' : String(value)}
           onChange={onChange}
           error={error}
           disabled={disabled}
@@ -107,8 +116,8 @@ export function WidgetFactory({
       return (
         <NumberWidget
           field={field}
-          value={value}
-          onChange={onChange}
+          value={typeof value === 'number' ? value : null}
+          onChange={onChange as (val: number | null) => void}
           error={error}
           disabled={disabled}
         />
@@ -118,10 +127,22 @@ export function WidgetFactory({
       return (
         <SelectWidget
           field={field}
-          value={value}
+          value={typeof value === 'string' ? value : ''}
           onChange={onChange}
           error={error}
           disabled={disabled}
+        />
+      )
+
+    case 'RADIO':
+      return (
+        <RadioWidget
+          field={field}
+          value={typeof value === 'string' ? value : ''}
+          onChange={onChange}
+          error={error}
+          disabled={disabled}
+          labelId={labelId}
         />
       )
 
@@ -129,7 +150,7 @@ export function WidgetFactory({
       return (
         <SwitchWidget
           field={field}
-          value={value}
+          value={Boolean(value)}
           onChange={onChange}
           error={error}
           disabled={disabled}
@@ -140,8 +161,8 @@ export function WidgetFactory({
       return (
         <LookupWidget
           field={field}
-          value={value}
-          onChange={onChange}
+          value={typeof value === 'string' || Array.isArray(value) ? (value as string | string[]) : null}
+          onChange={onChange as (val: string | string[] | null) => void}
           error={error}
           disabled={disabled}
           formData={formData}
@@ -153,8 +174,8 @@ export function WidgetFactory({
       return (
         <MapWidget
           field={field}
-          value={value}
-          onChange={onChange}
+          value={value && typeof value === 'object' ? (value as Record<string, string>) : null}
+          onChange={onChange as (val: Record<string, string>) => void}
           error={error}
           disabled={disabled}
           formData={formData}
@@ -166,8 +187,8 @@ export function WidgetFactory({
       return (
         <DynamicSchemaWidget
           field={field}
-          value={value}
-          onChange={onChange}
+          value={value && typeof value === 'object' ? (value as Record<string, unknown>) : null}
+          onChange={onChange as (val: Record<string, unknown> | null) => void}
           error={error}
           disabled={disabled}
           formData={formData}
@@ -176,10 +197,22 @@ export function WidgetFactory({
       )
 
     default:
+      if (isAdmin) {
+        return (
+          <div className="text-text-tertiary text-sm">
+            Unknown widget type: {field.widget}
+          </div>
+        )
+      }
+
       return (
-        <div className="text-text-tertiary text-sm">
-          Unknown widget type: {field.widget}
-        </div>
+        <TextWidget
+          field={{ ...field, widget: 'TEXT' }}
+          value={typeof value === 'string' ? value : value == null ? '' : String(value)}
+          onChange={onChange}
+          error={error}
+          disabled={disabled}
+        />
       )
   }
 }

@@ -1,21 +1,20 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useId } from 'react'
 import { motion, AnimatePresence, Reorder } from 'framer-motion'
 import { Plus, Trash2, GripVertical } from 'lucide-react'
-import { springPresets, fadeIn, scaleIn } from '@/lib/constants/animations'
+import { springPresets } from '@/lib/constants/animations'
 import type { LayoutField } from '@/lib/types/schema'
 import { WidgetFactory } from './WidgetFactory'
-import { getValueByPointer, setValueByPointer } from '@/lib/utils/jsonPointer'
 
 interface CollectionWidgetProps {
   field: LayoutField
-  value: any[] | null
-  onChange: (value: any[] | null) => void
+  value: unknown[] | null
+  onChange: (value: unknown[] | null) => void
   error?: string
   disabled?: boolean
   allFields?: Record<string, LayoutField> // All fields from layout for finding nested fields
-  formData?: Record<string, any> // Full form data for context
+  formData?: Record<string, unknown> // Full form data for context
   parentPointer?: string // The JSON pointer to this collection field
 }
 
@@ -41,6 +40,7 @@ export function CollectionWidget({
     return []
   }, [value])
   const [draggedItem, setDraggedItem] = useState<number | null>(null)
+  const widgetUid = useId()
 
   // Check if this is a complex object collection (no widget means nested fields)
   const isComplexObject = !field.widget
@@ -82,25 +82,23 @@ export function CollectionWidget({
     onChange(newItems.length > 0 ? newItems : null)
   }
 
-  const handleItemChange = (index: number, newValue: any) => {
+  const handleItemChange = (index: number, newValue: unknown) => {
     const newItems = [...items]
     newItems[index] = newValue
     onChange(newItems)
   }
 
-  const handleNestedFieldChange = (index: number, propertyName: string, newValue: any) => {
+  const handleNestedFieldChange = (index: number, propertyName: string, newValue: unknown) => {
     const newItems = [...items]
-    if (!newItems[index]) {
-      newItems[index] = {}
-    }
+    const currentItem = (newItems[index] && typeof newItems[index] === 'object' ? newItems[index] : {}) as Record<string, unknown>
     newItems[index] = {
-      ...newItems[index],
+      ...currentItem,
       [propertyName]: newValue,
     }
     onChange(newItems)
   }
 
-  const handleReorder = (newOrder: any[]) => {
+  const handleReorder = (newOrder: unknown[]) => {
     onChange(newOrder)
   }
 
@@ -172,26 +170,34 @@ export function CollectionWidget({
                       <div className="flex-1 min-w-0 space-y-4">
                         {isComplexObject && nestedFields.length > 0 ? (
                           // Render nested fields for complex objects
-                          nestedFields.map(({ propertyName, field: nestedField }) => (
-                            <div key={propertyName}>
-                              <label className="block text-sm font-medium text-text-primary mb-2">
-                                {nestedField.label}
-                                {nestedField.currentAccess === 'REQUIRED' && (
-                                  <span className="text-error ml-1">*</span>
-                                )}
-                              </label>
-                              <WidgetFactory
-                                field={nestedField}
-                                value={item[propertyName]}
-                                onChange={(newValue) => handleNestedFieldChange(index, propertyName, newValue)}
-                                disabled={disabled || nestedField.currentAccess === 'READ_ONLY'}
-                                formData={formData}
-                                allFields={allFields}
-                                pointer={`${parentPointer}/*/${propertyName}`}
-                                itemData={item}
-                              />
-                            </div>
-                          ))
+                          nestedFields.map(({ propertyName, field: nestedField }) => {
+                            const nestedLabelId = `collection-${widgetUid}-${index}-${propertyName}`
+                            const itemObj = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>
+                            return (
+                              <div key={propertyName}>
+                                <label
+                                  id={nestedLabelId}
+                                  className="block text-sm font-medium text-text-primary mb-2"
+                                >
+                                  {nestedField.label}
+                                  {nestedField.currentAccess === 'REQUIRED' && (
+                                    <span className="text-error ml-1">*</span>
+                                  )}
+                                </label>
+                                <WidgetFactory
+                                  field={nestedField}
+                                  value={itemObj[propertyName]}
+                                  onChange={(newValue) => handleNestedFieldChange(index, propertyName, newValue)}
+                                  disabled={disabled || nestedField.currentAccess === 'READ_ONLY'}
+                                  labelId={nestedLabelId}
+                                  formData={formData}
+                                  allFields={allFields}
+                                  pointer={`${parentPointer}/*/${propertyName}`}
+                                  itemData={itemObj}
+                                />
+                              </div>
+                            )
+                          })
                         ) : isComplexObject ? (
                           // Complex object but no nested fields found - shouldn't happen
                           <div className="text-sm text-error">
@@ -262,7 +268,7 @@ export function CollectionWidget({
 }
 
 // Helper to get default value based on widget type
-function getDefaultValue(widget: string | null): any {
+function getDefaultValue(widget: string | null): unknown {
   switch (widget) {
     case 'TEXT':
     case 'TEXTAREA':
@@ -272,6 +278,7 @@ function getDefaultValue(widget: string | null): any {
     case 'SWITCH':
       return false
     case 'SELECT':
+    case 'RADIO':
       return null
     default:
       return null

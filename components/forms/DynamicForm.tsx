@@ -19,12 +19,24 @@ import { springPresets, fadeIn } from '@/lib/constants/animations'
 interface DynamicFormProps {
   assetType: AssetType
   mode: BuilderMode
-  initialData?: Record<string, any>
-  onSubmit: (data: Record<string, any>) => Promise<void>
+  initialData?: object
+  onSubmit: (data: Record<string, unknown>) => Promise<void>
   onCancel?: () => void
 }
 
-const DEFAULT_INITIAL_DATA = {}
+interface PresetContainer {
+  preset?: Record<string, unknown>
+  values?: Record<string, unknown>
+}
+
+interface SchemaNode {
+  type?: string
+  items?: SchemaNode
+  properties?: Record<string, SchemaNode>
+  required?: string[]
+}
+
+const DEFAULT_INITIAL_DATA: Record<string, unknown> = {}
 
 export function DynamicForm({ 
   assetType, 
@@ -33,9 +45,10 @@ export function DynamicForm({
   onSubmit, 
   onCancel 
 }: DynamicFormProps) {
+  const initialRecord = initialData as Record<string, unknown>
   const { schema: builderDef, layout, loading, error } = useSchema(assetType, mode)
   const schema = builderDef?.schema // Extract the actual JSON Schema
-  const [formData, setFormData] = useState<Record<string, any>>(initialData)
+  const [formData, setFormData] = useState<Record<string, unknown>>(initialRecord)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [currentStepIndex, setCurrentStepIndex] = useState(0)
@@ -76,18 +89,18 @@ export function DynamicForm({
   // Update form data when initialData changes
   useEffect(() => {
     setFormData((prev) => {
-      if (JSON.stringify(prev) !== JSON.stringify(initialData)) {
-        return initialData
+      if (JSON.stringify(prev) !== JSON.stringify(initialRecord)) {
+        return initialRecord
       }
       return prev
     })
-  }, [initialData])
+  }, [initialRecord])
 
   // Track unsaved changes
   useEffect(() => {
-    const hasChanges = JSON.stringify(formData) !== JSON.stringify(initialData)
+    const hasChanges = JSON.stringify(formData) !== JSON.stringify(initialRecord)
     setHasUnsavedChanges(hasChanges)
-  }, [formData, initialData])
+  }, [formData, initialRecord])
 
   // Handle preset selection
   const handlePresetSelect = (presetId: string | null) => {
@@ -99,7 +112,8 @@ export function DynamicForm({
           console.log('[DynamicForm] Preset object:', preset)
           
           // Backend returns 'preset' field with nested structure, not 'values'
-          const presetData = (preset as any).preset || (preset as any).values
+          const presetObj = preset as unknown as PresetContainer
+          const presetData = presetObj.preset || presetObj.values
           
           if (!presetData) {
             console.warn('[DynamicForm] No preset data found in preset object')
@@ -110,7 +124,7 @@ export function DynamicForm({
           console.log('[DynamicForm] Preset data:', presetData)
           
           // Flatten nested structure (capabilities, inference, etc.) into top-level fields
-          const flattenedValues: Record<string, any> = {}
+          const flattenedValues: Record<string, unknown> = {}
           
           if (typeof presetData === 'object') {
             Object.entries(presetData).forEach(([key, value]) => {
@@ -129,7 +143,7 @@ export function DynamicForm({
           console.log('[DynamicForm] Flattened preset values:', flattenedValues)
           console.log('[DynamicForm] Initial data:', initialData)
           
-          const newFormData = { ...initialData, ...flattenedValues }
+          const newFormData = { ...initialRecord, ...flattenedValues }
           console.log('[DynamicForm] New form data after preset:', newFormData)
           
           setFormData(newFormData)
@@ -150,7 +164,7 @@ export function DynamicForm({
   // Handle form reset
   const handleReset = () => {
     if (window.confirm('Are you sure you want to reset all fields? This cannot be undone.')) {
-      setFormData(initialData)
+      setFormData(initialRecord)
       setErrors({})
       setCurrentStepIndex(0)
       setCompletedSteps(new Set())
@@ -172,21 +186,22 @@ export function DynamicForm({
       
       if (parts.length === 0) return false
       
+      const rootSchema = schema as unknown as SchemaNode
       // For top-level fields, check the root schema's required array
       if (parts.length === 1) {
-        const schemaRequired = (schema as any).required || []
+        const schemaRequired = rootSchema.required || []
         return schemaRequired.includes(parts[0])
       }
       
       // For nested fields, navigate through the schema to find the parent object
-      let currentSchema: any = schema
+      let currentSchema: SchemaNode | undefined = rootSchema
       for (let i = 0; i < parts.length - 1; i++) {
         const part = parts[i]
         
         if (part === '*' && currentSchema.type === 'array' && currentSchema.items) {
           currentSchema = currentSchema.items
         } else {
-          const properties = currentSchema.properties || {}
+          const properties: Record<string, SchemaNode> = currentSchema.properties || {}
           currentSchema = properties[part]
         }
         
@@ -396,7 +411,7 @@ export function DynamicForm({
   }, [layout, completedSteps])
 
   // Handle field value change
-  const handleFieldChange = (pointer: string, value: any) => {
+  const handleFieldChange = (pointer: string, value: unknown) => {
     const newData = { ...formData }
     setValueByPointer(newData, pointer, value)
     setFormData(newData)

@@ -11,8 +11,8 @@ interface MapWidgetProps {
   onChange: (value: Record<string, string>) => void
   error?: string
   disabled?: boolean
-  formData?: Record<string, any>
-  itemData?: Record<string, any>
+  formData?: Record<string, unknown>
+  itemData?: Record<string, unknown>
 }
 
 interface Entry {
@@ -85,7 +85,7 @@ export function MapWidget({
             <WidgetFactory
               field={valueField}
               value={entry.value}
-              onChange={entryValue => changeValue(index, entryValue)}
+              onChange={entryValue => changeValue(index, String(entryValue ?? ''))}
               disabled={disabled}
               formData={formData}
               itemData={itemData}

@@ -8,8 +8,8 @@ import type { FieldPreset } from '@/lib/types/schema'
 
 interface FieldPresetSelectorProps {
   presets: FieldPreset[]
-  onSelect: (value: any) => void
-  currentValue?: any
+  onSelect: (value: unknown) => void
+  currentValue?: unknown
   disabled?: boolean
 }
 

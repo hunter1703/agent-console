@@ -87,7 +87,7 @@ export interface LayoutField {
   multiline?: boolean                  // For TEXT widget
   rows?: number                        // For TEXTAREA
   numberType?: 'integer' | 'decimal'   // For NUMBER widget
-  options?: string[]                   // For SELECT widget
+  options?: string[]                   // For SELECT and RADIO widgets
   lookup?: {                           // For LOOKUP widget
     assetType: string                  // 'agent' | 'model'
     multiSelect?: boolean
@@ -131,6 +131,7 @@ export type WidgetType =
   | 'TEXTAREA' 
   | 'NUMBER' 
   | 'SELECT' 
+  | 'RADIO'
   | 'SWITCH' 
   | 'LOOKUP' 
   | 'MAP'
