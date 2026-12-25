@@ -134,6 +134,25 @@ export class AGUIEventHandler {
   }
 
   /**
+   * Transfers primary message buffer ownership when a short-lived stream (e.g. 'invoke') closes
+   * and hands recovery over to the single managed conversation stream ('managed').
+   */
+  handoffStreamSource(sessionId: string, fromSourceId: string, toSourceId: string): void {
+    const prefix = `${fromSourceId}:`
+    for (const [key, buf] of Array.from(this.sourceMessageBuffers.entries())) {
+      if (buf.sessionId === sessionId && key.startsWith(prefix)) {
+        const rawId = key.slice(prefix.length)
+        const nextKey = `${toSourceId}:${rawId}`
+        this.sourceMessageBuffers.delete(key)
+        this.sourceMessageBuffers.set(nextKey, { ...buf })
+        if (this.primaryMessageSourceKey.get(buf.canonicalId) === key) {
+          this.primaryMessageSourceKey.set(buf.canonicalId, nextKey)
+        }
+      }
+    }
+  }
+
+  /**
    * Clear dedup state for a session. NOT part of the reconnect flow (see class doc) — call
    * this only when a session's client-side state is itself being discarded (e.g. removed
    * from the store), so the Maps don't grow unbounded across many sessions in one tab.

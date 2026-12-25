@@ -94,6 +94,7 @@ export interface ChatTimelineProps {
   queuedMessageIds: string[]
   isStreaming: boolean
   isSending: boolean
+  isReconnecting?: boolean
   lastRunFailed?: boolean
   lastRunError?: string
   userStoppedRun?: boolean
@@ -126,6 +127,7 @@ export function ChatTimeline({
   queuedMessageIds,
   isStreaming,
   isSending,
+  isReconnecting = false,
   lastRunFailed,
   lastRunError,
   userStoppedRun,
@@ -502,6 +504,7 @@ export function ChatTimeline({
     lastRunFailed,
     userStoppedRun,
     hasPendingInterrupt,
+    isReconnecting,
     sessionStatus,
     connectionStatus,
     isStreaming,

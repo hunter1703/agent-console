@@ -112,6 +112,8 @@ export interface ChatSession extends Session {
     agentName?: string
   }
   connectionStatus: 'connected' | 'connecting' | 'disconnected' | 'error'
+  /** True while managedStream is actively reconnecting after a dropped or empty stream. */
+  isReconnecting?: boolean
   lastActivity: string
   // Per-session widget state — scoped here so switching sessions doesn't bleed widgets across tabs
   // Interrupts are NOT tracked here — that's owned entirely by useInterruptStore
@@ -737,6 +739,7 @@ export const useChatStore = create<ChatState>()(
                 content: msg.content,
                 createdTime: now,
                 updatedTime: now,
+                ...(msg.role === 'assistant' ? { metadata: { incomplete: true } } : {}),
               }))
 
             const remainingStreamingMessages = { ...state.streamingMessages }

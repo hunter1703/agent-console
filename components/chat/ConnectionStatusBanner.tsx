@@ -2,8 +2,36 @@
 
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { WifiOff, RefreshCw } from 'lucide-react'
+import { WifiOff, RefreshCw, Loader2 } from 'lucide-react'
 import { springPresets } from '@/lib/constants/animations'
+import { useReducedMotion } from '@/lib/hooks/useReducedMotion'
+import { cn } from '@/lib/utils/cn'
+
+export function ReconnectingPill({ isVisible }: { isVisible: boolean }) {
+  const { shouldAnimate } = useReducedMotion()
+
+  if (!isVisible) return null
+
+  return (
+    <div className="flex justify-center pt-2 px-4 flex-shrink-0">
+      <div
+        role="status"
+        aria-live="polite"
+        data-testid="reconnecting-pill"
+        className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-surface-elevated border border-border-medium text-text-secondary shadow-sm"
+      >
+        <Loader2
+          className={cn(
+            'w-3.5 h-3.5 text-primary',
+            shouldAnimate && 'animate-spin motion-reduce:animate-none'
+          )}
+          aria-hidden="true"
+        />
+        <span>Reconnecting…</span>
+      </div>
+    </div>
+  )
+}
 
 interface ConnectionStatusBannerProps {
   isVisible: boolean

@@ -25,6 +25,7 @@ export function shouldShowFailedReplyCard({
   lastRunFailed,
   userStoppedRun,
   hasPendingInterrupt = false,
+  isReconnecting = false,
   sessionStatus,
   connectionStatus,
   isStreaming,
@@ -36,6 +37,7 @@ export function shouldShowFailedReplyCard({
   lastRunFailed?: boolean
   userStoppedRun?: boolean
   hasPendingInterrupt?: boolean
+  isReconnecting?: boolean
   sessionStatus?: string
   connectionStatus?: string
   isStreaming: boolean
@@ -44,7 +46,9 @@ export function shouldShowFailedReplyCard({
   messageById: Map<string, ApiMessage>
   streamingMessages: Record<string, StreamingMessage>
 }): boolean {
-  if (isStreaming || isSending || userStoppedRun || hasPendingInterrupt) return false
+  if (isStreaming || isSending || isReconnecting || userStoppedRun || hasPendingInterrupt) {
+    return false
+  }
 
   const normalizedStatus = (sessionStatus || '').toUpperCase()
   if (normalizedStatus === 'RUNNING' || normalizedStatus === 'INIT') {
@@ -75,6 +79,7 @@ export function shouldShowFailedReplyCard({
       }
       const committed = messageById.get(item.id)
       if (!committed || committed.role === 'system' || committed.internal) return false
+      if (committed.metadata?.incomplete) return false
       const hasText = cleanMessageContent(committed.content || '').trim().length > 0
       const hasAttachments = Boolean(committed.attachments && committed.attachments.length > 0)
       return hasText || hasAttachments

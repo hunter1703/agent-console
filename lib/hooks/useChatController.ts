@@ -99,23 +99,56 @@ export function isTerminalSessionStatus(status: string | undefined): boolean {
  * used both to recover from a dropped invoke stream and for the manual "Reconnect"
  * banner action.
  */
-export async function reconnectToSession(sessionId: string): Promise<void> {
+export async function reconnectToSession(
+  sessionId: string,
+  options?: { initialReconnect?: boolean }
+): Promise<void> {
   const { openManagedSessionStream } = await import('@/lib/sse/managedStream')
   const { getAGUIEventHandler } = await import('@/lib/sse/handler')
   const eventHandler = getAGUIEventHandler()
+  eventHandler.handoffStreamSource(sessionId, 'invoke', 'managed')
   const store = useChatStore.getState()
 
+  if (options?.initialReconnect) {
+    store.updateSession(sessionId, {
+      connectionStatus: 'connecting',
+      isReconnecting: true,
+    })
+  }
+
   const stream = openManagedSessionStream(sessionId, {
-    onEvent: (rawData) => eventHandler.handleEvent(rawData, sessionId, 'managed'),
-    onStatusChange: (status) => {
-      useChatStore.getState().updateSession(sessionId, { connectionStatus: status })
+    initialReconnect: options?.initialReconnect,
+    onEvent: (rawData) => {
+      const chat = useChatStore.getState()
+      if (chat.sessions[sessionId]?.isReconnecting) {
+        chat.updateSession(sessionId, {
+          connectionStatus: 'connected',
+          isReconnecting: false,
+        })
+      }
+      eventHandler.handleEvent(rawData, sessionId, 'managed')
+    },
+    onStatusChange: (status, meta) => {
+      const chat = useChatStore.getState()
+      chat.updateSession(sessionId, {
+        connectionStatus: status,
+        ...(meta?.isReconnecting !== undefined
+          ? { isReconnecting: meta.isReconnecting }
+          : status === 'connected' || status === 'error'
+            ? { isReconnecting: false }
+            : {}),
+      })
       // Only commit partial text once reconnection is truly exhausted — see useSessionStream.ts.
       if (status === 'error') {
-        useChatStore.getState().commitIncompleteStreamingMessages(sessionId)
+        chat.commitIncompleteStreamingMessages(sessionId)
       }
     },
     shouldReconnect: () => {
       const s = useChatStore.getState().sessions[sessionId]
+      const hasPendingPause = Array.from(
+        useInterruptStore.getState().interrupts.values()
+      ).some((i) => i.sessionId === sessionId && i.status === 'pending')
+      if (hasPendingPause) return false
       return s?.isStreaming === true || (s?.queuedMessageIds?.length ?? 0) > 0
     },
   })
@@ -427,6 +460,7 @@ export function useChatController() {
         }
 
         let streamCompletedOrAccepted = false
+        const prevRunFinishedCount = chatStore.sessions[targetSessionId]?.runFinishedCount ?? 0
 
         for (let attempt = 0; attempt <= SEND_RETRY_DELAYS_MS.length; attempt++) {
           if (abortController.signal.aborted) {
@@ -572,7 +606,7 @@ export function useChatController() {
         }
 
         // If the accepted stream finished while follow-up messages are still queued OR while the run
-        // is still in progress (e.g. dropped mid-answer before RUN_FINISHED),
+        // ended without RUN_FINISHED / RUN_ERROR / pending approval (e.g. backend restart or hand-over),
         // immediately open the single managed conversation stream so remaining events arrive.
         if (
           streamCompletedOrAccepted &&
@@ -585,11 +619,26 @@ export function useChatController() {
           const latestSession = latestState.sessions[targetSessionId]
           const hasQueued = (latestSession?.queuedMessageIds?.length ?? 0) > 0
           const stillStreaming = latestSession?.isStreaming === true
+          const hasNewTerminalFinish =
+            (latestSession?.runFinishedCount ?? 0) > prevRunFinishedCount
+          const hasFailed = latestSession?.lastRunFailed === true
+          const userStopped = latestSession?.userStoppedRun === true
+          const hasPendingPause = Array.from(
+            useInterruptStore.getState().interrupts.values()
+          ).some((i) => i.sessionId === targetSessionId && i.status === 'pending')
+          const interruptedMidRun =
+            !hasNewTerminalFinish && !hasFailed && !userStopped && !hasPendingPause
           const hasOpenStream = Boolean(
             latestState.sseConnection && latestState.sseConnection.readyState !== 2
           )
-          if ((hasQueued || stillStreaming) && !hasOpenStream && sendGenerationRef.current === myGeneration) {
-            await reconnectToSession(targetSessionId)
+          if (
+            (hasQueued || stillStreaming || interruptedMidRun) &&
+            !hasOpenStream &&
+            sendGenerationRef.current === myGeneration
+          ) {
+            await reconnectToSession(targetSessionId, {
+              initialReconnect: interruptedMidRun,
+            })
           }
         }
       } else {

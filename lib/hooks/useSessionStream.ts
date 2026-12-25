@@ -7,6 +7,7 @@ import {
   useActiveSession,
   type ChatSession,
 } from '@/lib/store/chat'
+import { useInterruptStore } from '@/lib/stores/interruptStore'
 import type { Session } from '@/lib/api/types'
 
 interface UseSessionStreamResult {
@@ -206,9 +207,26 @@ export function useSessionStream(
               console.log('Opening SSE stream for session:', session.id, 'status:', session.status)
             }
             const stream = openManagedSessionStream(session.id, {
-              onEvent: (rawData) => eventHandler.handleEvent(rawData, session.id, 'managed'),
-              onStatusChange: (status) => {
-                useChatStore.getState().updateSession(session.id, { connectionStatus: status })
+              onEvent: (rawData) => {
+                const chat = useChatStore.getState()
+                if (chat.sessions[session.id]?.isReconnecting) {
+                  chat.updateSession(session.id, {
+                    connectionStatus: 'connected',
+                    isReconnecting: false,
+                  })
+                }
+                eventHandler.handleEvent(rawData, session.id, 'managed')
+              },
+              onStatusChange: (status, meta) => {
+                const chat = useChatStore.getState()
+                chat.updateSession(session.id, {
+                  connectionStatus: status,
+                  ...(meta?.isReconnecting !== undefined
+                    ? { isReconnecting: meta.isReconnecting }
+                    : status === 'connected' || status === 'error'
+                      ? { isReconnecting: false }
+                      : {}),
+                })
                 // Only commit partial streaming text as "final" once reconnection attempts are
                 // exhausted (status: 'error') — 'disconnected' fires on every transient blip
                 // that's about to auto-retry, and the retry's replay resends the FULL message
@@ -216,11 +234,15 @@ export function useSessionStream(
                 // freeze the truncated text in place: the replay's full text would then be
                 // skipped as a duplicate of an id that's "already committed."
                 if (status === 'error') {
-                  useChatStore.getState().commitIncompleteStreamingMessages(session.id)
+                  chat.commitIncompleteStreamingMessages(session.id)
                 }
               },
               shouldReconnect: () => {
                 const s = useChatStore.getState().sessions[session.id]
+                const hasPendingPause = Array.from(
+                  useInterruptStore.getState().interrupts.values()
+                ).some((i) => i.sessionId === session.id && i.status === 'pending')
+                if (hasPendingPause) return false
                 return s?.isStreaming === true || (s?.queuedMessageIds?.length ?? 0) > 0
               },
             })

@@ -14,7 +14,7 @@ import { ChatHeader } from '@/components/chat/ChatHeader'
 import { ChatInterface } from '@/components/chat/ChatInterface'
 import { ChatSidebar } from '@/components/chat/ChatSidebar'
 import { ChatMessageLoadingSkeleton, ChatTimeline } from '@/components/chat/ChatTimeline'
-import { ConnectionStatusBanner } from '@/components/chat/ConnectionStatusBanner'
+import { ConnectionStatusBanner, ReconnectingPill } from '@/components/chat/ConnectionStatusBanner'
 import { EmptyState } from '@/components/chat/EmptyState'
 import { MemorySavedNotice } from '@/components/chat/MemorySavedNotice'
 import { MessageInput } from '@/components/chat/MessageInput'
@@ -101,7 +101,10 @@ function ChatPageContent() {
           hasSidebarExpandButton={!chat.isMobileSidebarOpen}
         />
 
+        <ReconnectingPill isVisible={Boolean(chat.activeSession?.isReconnecting)} />
+
         {chat.activeSession?.connectionStatus === 'error' &&
+          !chat.activeSession?.isReconnecting &&
           !isTerminalSessionStatus(chat.activeSession.status) && (
             <div className="flex-shrink-0">
               <ConnectionStatusBanner
@@ -148,6 +151,7 @@ function ChatPageContent() {
                   queuedMessageIds={chat.queuedMessageIds}
                   isStreaming={chat.isStreaming}
                   isSending={chat.isSending}
+                  isReconnecting={chat.activeSession?.isReconnecting}
                   lastRunFailed={chat.activeSession?.lastRunFailed}
                   lastRunError={chat.activeSession?.lastRunError}
                   userStoppedRun={chat.activeSession?.userStoppedRun}

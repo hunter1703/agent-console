@@ -31,10 +31,14 @@ export interface SessionStreamHandle {
 
 export type ManagedStreamStatus = 'connected' | 'connecting' | 'disconnected' | 'error'
 
+export interface ManagedStreamStatusMeta {
+  isReconnecting: boolean
+}
+
 interface ManagedSessionStreamOptions {
   /** Raw SSE data payload for one event — feed straight into AGUIEventHandler.handleEvent. */
   onEvent: (rawData: string) => void
-  onStatusChange: (status: ManagedStreamStatus) => void
+  onStatusChange: (status: ManagedStreamStatus, meta?: ManagedStreamStatusMeta) => void
   /** Called before each reconnect attempt; return false to stop retrying. */
   shouldReconnect: () => boolean
   /**
@@ -43,12 +47,17 @@ interface ManagedSessionStreamOptions {
    */
   liveOnly?: boolean
   maxAttempts?: number
+  /** Maximum total duration (ms) spent retrying after a drop before reporting error (default ~30s). */
+  maxReconnectDurationMs?: number
+  /** Start in reconnecting mode (keeps pill visible until an event arrives on reconnect). */
+  initialReconnect?: boolean
   /** Silence threshold before reconnecting (defaults to 45 seconds for backend keep_alive). */
   inactivityTimeoutMs?: number
 }
 
 const BASE_DELAY_MS = 1000
 const MAX_DELAY_MS = 16000
+export const MAX_RECONNECT_DURATION_MS = 30000
 const DEFAULT_INACTIVITY_TIMEOUT_MS = 45000
 
 // Statuses that will never succeed on retry — the same request against the same URL will
@@ -64,12 +73,14 @@ export function openManagedSessionStream(
   options: ManagedSessionStreamOptions
 ): SessionStreamHandle {
   const maxAttempts = options.maxAttempts ?? 5
+  const maxReconnectDurationMs = options.maxReconnectDurationMs ?? MAX_RECONNECT_DURATION_MS
   const inactivityTimeoutMs = options.inactivityTimeoutMs ?? DEFAULT_INACTIVITY_TIMEOUT_MS
   const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080'
   let currentUrl = `${baseUrl}${conversationStreamPath(sessionId, { liveOnly: options.liveOnly })}`
 
   let closed = false
   let attempt = 0
+  let reconnectStartedAt: number | null = options.initialReconnect ? Date.now() : null
   let retryTimer: ReturnType<typeof setTimeout> | null = null
   let inactivityTimer: ReturnType<typeof setTimeout> | null = null
   let abortController: AbortController | null = null
@@ -85,16 +96,27 @@ export function openManagedSessionStream(
   const scheduleRetryOrFail = (forceReconnect = false) => {
     clearInactivityTimer()
     readyState = READY_STATE.CLOSED
-    options.onStatusChange(forceReconnect ? 'connecting' : 'disconnected')
-    if (!forceReconnect && !options.shouldReconnect()) {
+    const wantReconnect = forceReconnect || options.shouldReconnect()
+    if (!wantReconnect) {
+      reconnectStartedAt = null
+      options.onStatusChange('disconnected', { isReconnecting: false })
       return
     }
-    if (attempt >= maxAttempts) {
-      options.onStatusChange('error')
+    if (reconnectStartedAt === null) {
+      reconnectStartedAt = Date.now()
+    }
+    const elapsed = Date.now() - reconnectStartedAt
+    if (attempt >= maxAttempts || elapsed >= maxReconnectDurationMs) {
+      reconnectStartedAt = null
+      options.onStatusChange('disconnected', { isReconnecting: false })
+      options.onStatusChange('error', { isReconnecting: false })
       return
     }
+    options.onStatusChange('connecting', { isReconnecting: true })
+    const rawDelay = Math.min(BASE_DELAY_MS * 2 ** attempt, MAX_DELAY_MS)
+    const remaining = maxReconnectDurationMs - elapsed
+    const delay = Math.max(0, Math.min(rawDelay, remaining))
     attempt += 1
-    const delay = Math.min(BASE_DELAY_MS * 2 ** (attempt - 1), MAX_DELAY_MS)
     retryTimer = setTimeout(connect, delay)
   }
 
@@ -105,6 +127,7 @@ export function openManagedSessionStream(
     const controller = new AbortController()
     abortController = controller
     let timedOut = false
+    let receivedAnyEvent = false
 
     const resetInactivityTimer = () => {
       clearInactivityTimer()
@@ -129,35 +152,50 @@ export function openManagedSessionStream(
         if (!response.ok || !response.body) {
           if (TERMINAL_HTTP_STATUSES.has(response.status)) {
             readyState = READY_STATE.CLOSED
-            options.onStatusChange('disconnected')
-            options.onStatusChange('error')
+            reconnectStartedAt = null
+            options.onStatusChange('disconnected', { isReconnecting: false })
+            options.onStatusChange('error', { isReconnecting: false })
             return
           }
-          scheduleRetryOrFail()
+          scheduleRetryOrFail(reconnectStartedAt !== null)
           return
         }
 
         readyState = READY_STATE.OPEN
-        attempt = 0
-        options.onStatusChange('connected')
+        if (reconnectStartedAt === null) {
+          options.onStatusChange('connected', { isReconnecting: false })
+        }
         resetInactivityTimer()
 
         const { createAGUIStream } = await import('./streaming')
         const stream = await createAGUIStream(response.body)
+        let sawStreamError = false
         for await (const update of stream) {
           if (closed || timedOut) return
           if (update.done) break
+          if (update.error) {
+            sawStreamError = true
+            break
+          }
           if (update.rawData) {
+            if (!receivedAnyEvent) {
+              receivedAnyEvent = true
+              attempt = 0
+              reconnectStartedAt = null
+              options.onStatusChange('connected', { isReconnecting: false })
+            }
             resetInactivityTimer()
             options.onEvent(update.rawData)
           }
         }
 
         if (closed || timedOut) return
-        scheduleRetryOrFail()
+        // Stream ended with zero events (busy/restarting server) or stream error:
+        // treat identically to a dropped connection, not a finished answer.
+        scheduleRetryOrFail(sawStreamError || !receivedAnyEvent)
       } catch {
         if (closed || timedOut || controller.signal.aborted) return
-        scheduleRetryOrFail()
+        scheduleRetryOrFail(reconnectStartedAt !== null)
       }
     })()
   }
