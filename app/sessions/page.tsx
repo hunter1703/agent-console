@@ -28,11 +28,15 @@ import { listSessions, deleteSession, listAgents, type Session, type Agent, type
 import { apiClient } from '@/lib/api/client'
 import { queryKeys } from '@/lib/query/client'
 import { useUIStore, useToasts, useDialogs } from '@/lib/store/ui'
+import { useChatStore } from '@/lib/store/chat'
 import { springPresets } from '@/lib/constants/animations'
 import { formatRelativeTime } from '@/lib/utils/formatDate'
 import { getAgentColor } from '@/lib/utils/agentColor'
 import { displayAgentName } from '@/lib/utils/displayAgentName'
-import { displayConversationName } from '@/lib/utils/displayConversationName'
+import {
+  displayConversationName,
+  getFirstUserMessageContent,
+} from '@/lib/utils/displayConversationName'
 import { getSessionCountLabel } from '@/lib/utils/sessions'
 import { cn } from '@/lib/utils'
 
@@ -44,6 +48,7 @@ export default function SessionsPage() {
   const { success, error } = useToasts()
   const { danger } = useDialogs()
   const setPageTitle = useUIStore(state => state.setPageTitle)
+  const chatSessionsInStore = useChatStore((state) => state.sessions)
   
   // Local state
   const [searchQuery, setSearchQuery] = useState('')
@@ -173,12 +178,18 @@ export default function SessionsPage() {
     return rawName ? displayAgentName(rawName, 'Assistant') : 'Assistant'
   }
   
+  const getSessionTitle = (targetSession: Session) =>
+    displayConversationName(
+      targetSession.name,
+      getFirstUserMessageContent(chatSessionsInStore[targetSession.id]?.messages)
+    )
+
   // Filter sessions by search query (matches both raw and friendly display titles)
   const normalizedQuery = searchQuery.trim().toLowerCase()
   const filteredSessions = normalizedQuery
     ? sessions.filter((session) => {
         const raw = (session.name || '').toLowerCase()
-        const friendly = displayConversationName(session.name).toLowerCase()
+        const friendly = getSessionTitle(session).toLowerCase()
         return raw.includes(normalizedQuery) || friendly.includes(normalizedQuery)
       })
     : sessions
@@ -425,6 +436,7 @@ export default function SessionsPage() {
                             onSessionDelete={handleDeleteSession}
                             getAgentColor={getSessionAgentColor}
                             getAgentName={getAgentName}
+                            getSessionTitle={getSessionTitle}
                           />
                         ))}
                       </AnimatePresence>
@@ -450,6 +462,7 @@ interface SessionTableGroupProps {
   onSessionDelete: (session: Session) => void
   getAgentColor: (agentId?: string) => string
   getAgentName: (agentId?: string) => string
+  getSessionTitle: (session: Session) => string
 }
 
 function SessionTableGroup({
@@ -461,6 +474,7 @@ function SessionTableGroup({
   onSessionDelete,
   getAgentColor,
   getAgentName,
+  getSessionTitle,
 }: SessionTableGroupProps) {
   const [isHovered, setIsHovered] = useState(false)
   const [childHovered, setChildHovered] = useState<string | null>(null)
@@ -506,7 +520,7 @@ function SessionTableGroup({
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="font-medium text-text-primary truncate">
-                    {displayConversationName(parent.name)}
+                    {getSessionTitle(parent)}
                   </span>
                   <span className="text-xs text-text-tertiary whitespace-nowrap">
                     • {formatRelativeTime(parent.updatedTime ? new Date(parent.updatedTime) : new Date())}
@@ -568,7 +582,7 @@ function SessionTableGroup({
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="font-medium text-text-primary truncate">
-                      {displayConversationName(child.name)}
+                      {getSessionTitle(child)}
                     </span>
                     <span className="text-xs text-text-tertiary whitespace-nowrap">
                       • {formatRelativeTime(child.updatedTime ? new Date(child.updatedTime) : new Date())}

@@ -12,7 +12,11 @@ import { InterruptRequestCard } from '@/components/chat/InterruptRequestCard'
 import { ENABLE_APPROVALS_API, listPendingApprovals, type PendingApprovalItem } from '@/lib/api/approvals'
 import { listAgents, listSessions } from '@/lib/api/services'
 import { queryKeys } from '@/lib/query/client'
-import { displayConversationName } from '@/lib/utils/displayConversationName'
+import { useChatStore } from '@/lib/store/chat'
+import {
+  displayConversationName,
+  getFirstUserMessageContent,
+} from '@/lib/utils/displayConversationName'
 import { useToasts, useUIStore } from '@/lib/store/ui'
 import { useInterruptStore } from '@/lib/stores/interruptStore'
 
@@ -48,13 +52,21 @@ export default function ApprovalsPage() {
     staleTime: 60 * 1000,
   })
 
+  const chatSessionsInStore = useChatStore((state) => state.sessions)
+
   const sessionNameById = useMemo(() => {
     const map = new Map<string, string>()
     for (const s of sessionsData?.items || []) {
-      map.set(s.id, displayConversationName(s.name))
+      map.set(
+        s.id,
+        displayConversationName(
+          s.name,
+          getFirstUserMessageContent(chatSessionsInStore[s.id]?.messages)
+        )
+      )
     }
     return map
-  }, [sessionsData])
+  }, [sessionsData, chatSessionsInStore])
 
   const agentNameById = useMemo(() => {
     const map = new Map<string, string>()

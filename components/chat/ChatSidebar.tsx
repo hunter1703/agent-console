@@ -8,7 +8,10 @@ import type { Agent, PaginatedResult, Session } from '@/lib/api/services'
 import { useAuthStore } from '@/lib/store/auth'
 import { useChatStore } from '@/lib/store/chat'
 import { displayAgentName } from '@/lib/utils/displayAgentName'
-import { displayConversationName } from '@/lib/utils/displayConversationName'
+import {
+  displayConversationName,
+  getFirstUserMessageContent,
+} from '@/lib/utils/displayConversationName'
 import { filterVisibleAgents } from '@/lib/utils/homeDashboard'
 import { isAdminUser } from '@/lib/utils/roles'
 
@@ -48,6 +51,7 @@ export function ChatSidebar({
   const router = useRouter()
   const user = useAuthStore((state) => state.user)
   const roleIds = useAuthStore((state) => state.roleIds)
+  const chatSessionsInStore = useChatStore((state) => state.sessions)
   const isAdmin = isAdminUser(roleIds, user)
   const visibleAgents = filterVisibleAgents(agentsData?.items || [], { includeInternal: isAdmin })
 
@@ -87,7 +91,8 @@ export function ChatSidebar({
           sessions={(sessionsData?.items || []).map((s) => {
             const sessionAgent = (agentsData?.items || []).find((a) => a.id === s.agentId)
             const extra = s as Session & { agentName?: string; lastMessage?: string }
-            const sessionTitle = displayConversationName(s.name)
+            const firstUserMsg = getFirstUserMessageContent(chatSessionsInStore[s.id]?.messages)
+            const sessionTitle = displayConversationName(s.name, firstUserMsg)
             const candidateLastMessage = extra.lastMessage?.trim()
             return {
               id: s.id,

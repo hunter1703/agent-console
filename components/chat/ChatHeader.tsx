@@ -14,6 +14,7 @@ import type { TokenUsagePayload } from '@/lib/sse/events'
 export interface ChatHeaderProps {
   displayAgent?: Pick<Agent, 'id' | 'name' | 'description'> | null
   session?: Pick<Session, 'id' | 'name'> | null
+  firstUserMessage?: string | null
   modelCallUsage?: Record<string, TokenUsagePayload>
   hasSidebarExpandButton?: boolean
 }
@@ -21,6 +22,7 @@ export interface ChatHeaderProps {
 export function ChatHeader({
   displayAgent,
   session,
+  firstUserMessage,
   modelCallUsage,
   hasSidebarExpandButton = true,
 }: ChatHeaderProps) {
@@ -30,13 +32,18 @@ export function ChatHeader({
       !isUntitledConversationName(session.name) &&
       !session.name.startsWith('Chat with ')
   )
+  const fallbackFromMessage = firstUserMessage?.trim()
+    ? displayConversationName(session?.name, firstUserMessage, '')
+    : ''
   const headingTitle = hasRealSessionTitle
-    ? session!.name
-    : displayAgent
-      ? `Chat with ${getAgentDisplayName(displayAgent)}`
-      : session
-        ? displayConversationName(session.name)
-        : 'Chat'
+    ? displayConversationName(session!.name, firstUserMessage)
+    : fallbackFromMessage
+      ? fallbackFromMessage
+      : displayAgent
+        ? `Chat with ${getAgentDisplayName(displayAgent)}`
+        : session
+          ? displayConversationName(session.name, firstUserMessage)
+          : 'Chat'
 
   return (
     <header className="flex-shrink-0 border-b border-border-subtle bg-surface">

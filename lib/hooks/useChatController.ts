@@ -24,7 +24,11 @@ import { useAgentNameResolver } from '@/lib/hooks/useAgentNameResolver'
 import { useConversationTitleSync } from '@/lib/hooks/useConversationTitleSync'
 import { useSessionStream } from '@/lib/hooks/useSessionStream'
 import { queryKeys } from '@/lib/query/client'
-import { isUntitledConversationName } from '@/lib/utils/displayConversationName'
+import {
+  displayConversationName,
+  getFirstUserMessageContent,
+  isUntitledConversationName,
+} from '@/lib/utils/displayConversationName'
 import {
   type ChatSession,
   useActiveSession,
@@ -267,16 +271,24 @@ export function useChatController() {
     displayAgent as Agent | undefined | null
   )
 
+  const allMessages = useMemo(() => messages || [], [messages])
+  const firstUserMessage = useMemo(
+    () => getFirstUserMessageContent(allMessages),
+    [allMessages]
+  )
+
   // Set page title with immediate document.title update as fallback
   useEffect(() => {
     const resolvedSessionName = session?.name ?? activeSession?.name
     let title = 'Chat'
     if (resolvedSessionName && !isUntitledConversationName(resolvedSessionName)) {
       title = resolvedSessionName
+    } else if (firstUserMessage) {
+      title = displayConversationName(resolvedSessionName, firstUserMessage)
     } else if (agent) {
       title = `Chat with ${agent.name}`
     } else if (session) {
-      title = `Session ${session.name}`
+      title = displayConversationName(session.name)
     }
 
     document.title = `${title} - Agent Console`
@@ -295,7 +307,7 @@ export function useChatController() {
     ]
 
     return () => timers.forEach(clearTimeout)
-  }, [agent, session, activeSession?.name, setPageTitle])
+  }, [agent, session, activeSession?.name, firstUserMessage, setPageTitle])
 
   useConversationTitleSync({
     sessionId: currentSessionId,
@@ -690,7 +702,6 @@ export function useChatController() {
     setInputValue(prompt)
   }
 
-  const allMessages = useMemo(() => messages || [], [messages])
   const messageById = useMemo(() => {
     const map = new Map<string, (typeof allMessages)[0]>()
     for (const msg of allMessages) {
@@ -952,6 +963,7 @@ export function useChatController() {
     isStreaming,
     streamingMessages,
     allMessages,
+    firstUserMessage,
     messageById,
     timeline,
     activeToolCalls,

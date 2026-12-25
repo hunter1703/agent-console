@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, renderHook, screen, act } from '@testing-library/react'
+import { render, renderHook, screen, act, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import React, { createRef } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -9,6 +9,8 @@ import { useChatStore } from '@/lib/store/chat'
 import { APIError } from '@/lib/api/client'
 import { ChatTimeline } from '@/components/chat/ChatTimeline'
 import { invokeAgentStream } from '@/lib/api/services'
+import '@/lib/sse/handler'
+import '@/lib/sse/streaming'
 
 const { mockToastError } = vi.hoisted(() => ({
   mockToastError: vi.fn(),
@@ -113,6 +115,7 @@ describe('Message send retry & no fake assistant errors (T2)', () => {
   })
 
   afterEach(() => {
+    cleanup()
     vi.useRealTimers()
     vi.unstubAllGlobals()
     useChatStore.getState().clearAllSessions()
@@ -163,17 +166,18 @@ describe('Message send retry & no fake assistant errors (T2)', () => {
       })
     )
 
-    const { result } = renderHook(() => useChatController(), { wrapper: makeWrapper() })
+    const { result, unmount } = renderHook(() => useChatController(), { wrapper: makeWrapper() })
 
     let sendPromise!: Promise<void>
     await act(async () => {
       sendPromise = result.current.handleSendMessage('Send my order')
-      await Promise.resolve()
-    })
-
-    // First attempt fails with 503; user message enters 'sending' state while waiting 1s
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(500)
+      for (
+        let i = 0;
+        i < 20 && useChatStore.getState().sessions['conv-retry']?.messages[0]?.metadata?.deliveryStatus !== 'sending';
+        i++
+      ) {
+        await vi.advanceTimersByTimeAsync(20)
+      }
     })
 
     let session = useChatStore.getState().sessions['conv-retry']
@@ -182,7 +186,7 @@ describe('Message send retry & no fake assistant errors (T2)', () => {
 
     // Advance past 1s delay so second attempt runs and succeeds
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(1000)
+      await vi.advanceTimersByTimeAsync(1100)
       await sendPromise
     })
 
@@ -197,6 +201,7 @@ describe('Message send retry & no fake assistant errors (T2)', () => {
     expect(userMessages[0].metadata?.deliveryStatus).toBeUndefined()
     expect(assistantMessages).toHaveLength(1)
     expect(assistantMessages[0].content).toBe('Order confirmed!')
+    unmount()
   })
 
   it('marks Not sent after 3 failed retries (1s, 3s, 7s) with no fake assistant message, and Retry reuses the same messageId', async () => {
@@ -231,15 +236,14 @@ describe('Message send retry & no fake assistant errors (T2)', () => {
       })
     )
 
-    const { result } = renderHook(() => useChatController(), { wrapper: makeWrapper() })
+    const { result, unmount } = renderHook(() => useChatController(), { wrapper: makeWrapper() })
 
     let sendPromise!: Promise<void>
     await act(async () => {
       sendPromise = result.current.handleSendMessage('Important note')
-      // Walk through 1000ms + 3000ms + 7000ms retry backoff
-      await vi.advanceTimersByTimeAsync(1000)
-      await vi.advanceTimersByTimeAsync(3000)
-      await vi.advanceTimersByTimeAsync(7000)
+      await vi.advanceTimersByTimeAsync(1100)
+      await vi.advanceTimersByTimeAsync(3100)
+      await vi.advanceTimersByTimeAsync(7100)
       await sendPromise
     })
 
@@ -264,6 +268,7 @@ describe('Message send retry & no fake assistant errors (T2)', () => {
     expect(session.messages.filter((m) => m.role === 'user')).toHaveLength(1)
     expect(session.messages[0].metadata?.deliveryStatus).toBeUndefined()
     expect(session.messages[1].content).toBe('Recovered!')
+    unmount()
   })
 
   it('never retries a 409 response and never adds a fake assistant message', async () => {
