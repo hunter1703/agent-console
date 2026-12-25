@@ -612,3 +612,394 @@ test.describe('Conversation Backend Contract E2E (R7)', () => {
     await runFailureAndRetryFlow(page)
   })
 })
+
+async function runInvoke503RetryFlow(page: Page) {
+  let invokeAttempt = 0
+  const backend = await setupMockBackend(page, {
+    onInvoke: async ({ route }) => {
+      invokeAttempt += 1
+      if (invokeAttempt <= 2) {
+        await fulfillJson(route, 503, { code: '503', message: 'Restarting' })
+        return
+      }
+      await fulfillSse(
+        route,
+        [
+          {
+            type: 'RUN_STARTED',
+            runId: 'run-503-ok',
+            threadId: 'conv-503-1',
+            rawEvent: { author: 'social' },
+          },
+          {
+            type: 'TEXT_MESSAGE_START',
+            messageId: 'u-503-1',
+            role: 'user',
+            runId: 'run-503-ok',
+          },
+          {
+            type: 'TEXT_MESSAGE_END',
+            messageId: 'u-503-1',
+            content: 'Check Diwali offer',
+            runId: 'run-503-ok',
+          },
+          {
+            type: 'TEXT_MESSAGE_START',
+            messageId: 'msg-503-a1',
+            role: 'assistant',
+            runId: 'run-503-ok',
+            rawEvent: { author: 'social' },
+          },
+          {
+            type: 'TEXT_MESSAGE_CHUNK',
+            messageId: 'msg-503-a1',
+            delta: 'Flat 25% off on sweets!',
+            rawEvent: { author: 'social' },
+          },
+          {
+            type: 'TEXT_MESSAGE_END',
+            messageId: 'msg-503-a1',
+            rawEvent: { author: 'social' },
+          },
+          { type: 'RUN_FINISHED', runId: 'run-503-ok', rawEvent: { author: 'social' } },
+        ],
+        { 'X-Message-Id': 'u-503-1' }
+      )
+    },
+  })
+
+  await page.goto('/chat?agent=social')
+  await page.getByPlaceholder('Ask anything...').fill('Check Diwali offer')
+  await page.getByRole('button', { name: 'Send message' }).click()
+
+  await expect(page.getByTestId('user-message-sending')).toHaveText('Sending…')
+  await expect(page.getByText('Flat 25% off on sweets!')).toBeVisible({ timeout: 15000 })
+  await expect(page.getByTestId('user-message-sending')).toHaveCount(0)
+  await expect(page.locator('[data-role="user"]')).toHaveCount(1)
+
+  const sentIds = backend.calls.invokes.map(
+    (entry) => ((entry.body.messages as Array<{ id: string }>) || [])[0]?.id
+  )
+  expect(sentIds).toHaveLength(3)
+  expect(new Set(sentIds).size).toBe(1)
+}
+
+async function runMidAnswerReconnectFlow(page: Page) {
+  const gate = createDeferred()
+  const conv: MockConversationRecord = {
+    id: 'conv-reconn-1',
+    name: 'Store hours check',
+    agentId: 'social',
+    createdTime: '2026-12-25T10:00:00Z',
+    updatedTime: '2026-12-25T10:00:00Z',
+  }
+
+  await setupMockBackend(page, {
+    conversations: [conv],
+    onInvoke: async ({ route }) => {
+      await fulfillSse(
+        route,
+        [
+          { type: 'RUN_STARTED', runId: 'run-rec-1', threadId: conv.id, rawEvent: { author: 'social' } },
+          { type: 'TEXT_MESSAGE_START', messageId: 'u-rec-1', role: 'user', runId: 'run-rec-1' },
+          { type: 'TEXT_MESSAGE_END', messageId: 'u-rec-1', content: 'What time do we open?', runId: 'run-rec-1' },
+          {
+            type: 'TEXT_MESSAGE_START',
+            messageId: 'msg-rec-a1',
+            role: 'assistant',
+            runId: 'run-rec-1',
+            rawEvent: { author: 'social' },
+          },
+          {
+            type: 'TEXT_MESSAGE_CHUNK',
+            messageId: 'msg-rec-a1',
+            delta: 'The store opens at ',
+            rawEvent: { author: 'social' },
+          },
+        ],
+        { 'X-Message-Id': 'u-rec-1' }
+      )
+    },
+    onStream: async ({ route }) => {
+      await gate.promise
+      await fulfillSse(route, [
+        { type: 'RUN_STARTED', runId: 'run-rec-1', threadId: conv.id, rawEvent: { author: 'social' } },
+        { type: 'TEXT_MESSAGE_START', messageId: 'u-rec-1', role: 'user', runId: 'run-rec-1' },
+        { type: 'TEXT_MESSAGE_END', messageId: 'u-rec-1', content: 'What time do we open?', runId: 'run-rec-1' },
+        {
+          type: 'TEXT_MESSAGE_START',
+          messageId: 'msg-rec-a1',
+          role: 'assistant',
+          runId: 'run-rec-1',
+          rawEvent: { author: 'social' },
+        },
+        {
+          type: 'TEXT_MESSAGE_CHUNK',
+          messageId: 'msg-rec-a1',
+          delta: 'The store opens at ',
+          rawEvent: { author: 'social' },
+        },
+        {
+          type: 'TEXT_MESSAGE_CHUNK',
+          messageId: 'msg-rec-a1',
+          delta: '9 AM daily.',
+          rawEvent: { author: 'social' },
+        },
+        {
+          type: 'TEXT_MESSAGE_END',
+          messageId: 'msg-rec-a1',
+          rawEvent: { author: 'social' },
+        },
+        { type: 'RUN_FINISHED', runId: 'run-rec-1', rawEvent: { author: 'social' } },
+      ])
+    },
+  })
+
+  try {
+    await page.goto('/chat?agent=social')
+    await page.getByPlaceholder('Ask anything...').fill('What time do we open?')
+    await page.getByRole('button', { name: 'Send message' }).click()
+
+    await expect(page.getByText('The store opens at')).toBeVisible()
+    await expect(page.getByTestId('reconnecting-pill')).toHaveText('Reconnecting…')
+    await expect(page.getByTestId('failed-reply-card')).toHaveCount(0)
+
+    gate.resolve()
+
+    await expect(page.getByText('The store opens at 9 AM daily.')).toBeVisible()
+    await expect(page.getByTestId('reconnecting-pill')).toHaveCount(0)
+    await expect(page.getByTestId('failed-reply-card')).toHaveCount(0)
+
+    const assistantText = await page.locator('[data-role="assistant"]').first().innerText()
+    const matches = assistantText.match(/The store opens at/g) ?? []
+    expect(matches).toHaveLength(1)
+  } finally {
+    gate.resolve()
+  }
+}
+
+test.describe('Resilience & Form Radio Contract E2E (T5)', () => {
+  test('1. Model form with RADIO field shows option buttons and sends chosen value on Save', async ({
+    page,
+  }) => {
+    let savedModelBody: Record<string, unknown> | null = null
+
+    await setupMockBackend(page, {
+      onSchema: async ({ assetType, route }) => {
+        if (assetType === 'Model') {
+          await fulfillJson(route, 200, {
+            schema: {
+              type: 'object',
+              required: ['name', 'tone'],
+              properties: {
+                name: { type: 'string' },
+                tone: { type: 'string' },
+              },
+            },
+            layout: {
+              steps: [
+                {
+                  id: 'basics',
+                  label: 'Basics',
+                  order: 1,
+                  sections: [{ id: 'main', label: 'Details', order: 1 }],
+                },
+              ],
+              fields: {
+                '/name': {
+                  label: 'Name',
+                  widget: 'TEXT',
+                  step: 'basics',
+                  section: 'main',
+                  order: 1,
+                  access: { create: 'REQUIRED', edit: 'EDITABLE', view: 'READ_ONLY' },
+                  currentAccess: 'REQUIRED',
+                },
+                '/tone': {
+                  label: 'Reply Tone',
+                  widget: 'RADIO',
+                  step: 'basics',
+                  section: 'main',
+                  order: 2,
+                  access: { create: 'REQUIRED', edit: 'EDITABLE', view: 'READ_ONLY' },
+                  currentAccess: 'REQUIRED',
+                  options: ['Friendly', 'Detailed', 'Short'],
+                },
+              },
+            },
+          })
+          return
+        }
+        await fulfillJson(route, 200, { schema: { type: 'object' }, layout: { fields: {} } })
+      },
+      onCreateModel: async ({ body, route }) => {
+        savedModelBody = body
+        await fulfillJson(route, 200, { id: 'model-new-1', ...body })
+      },
+    })
+
+    await page.goto('/models/new')
+
+    await expect(page.getByRole('radiogroup', { name: /Reply Tone/i })).toBeVisible()
+    await expect(page.getByRole('radio', { name: 'Friendly' })).toBeVisible()
+    await expect(page.getByRole('radio', { name: 'Detailed' })).toBeVisible()
+
+    await page.getByPlaceholder('Name').fill('Shop Assistant Model')
+    await page.getByRole('radio', { name: 'Detailed' }).click()
+    await page.getByRole('button', { name: 'Save' }).click()
+
+    await expect.poll(() => savedModelBody).toMatchObject({
+      name: 'Shop Assistant Model',
+      tone: 'Detailed',
+    })
+  })
+
+  test('2. /invoke returns 503 twice then succeeds -> Sending… shows, answer appears, one user message', async ({
+    page,
+  }) => {
+    await runInvoke503RetryFlow(page)
+  })
+
+  test('3. /invoke always fails -> Not sent + Retry -> Retry succeeds after mock recovers', async ({
+    page,
+  }) => {
+    let invokeCount = 0
+    const backend = await setupMockBackend(page, {
+      onInvoke: async ({ route }) => {
+        invokeCount += 1
+        if (invokeCount <= 4) {
+          await fulfillJson(route, 500, { code: '500', message: 'Crash' })
+          return
+        }
+        await fulfillSse(
+          route,
+          [
+            {
+              type: 'RUN_STARTED',
+              runId: 'run-recov',
+              threadId: 'conv-fail-retry',
+              rawEvent: { author: 'social' },
+            },
+            {
+              type: 'TEXT_MESSAGE_START',
+              messageId: 'a-recov',
+              role: 'assistant',
+              runId: 'run-recov',
+              rawEvent: { author: 'social' },
+            },
+            {
+              type: 'TEXT_MESSAGE_CHUNK',
+              messageId: 'a-recov',
+              delta: 'Billing note saved!',
+              rawEvent: { author: 'social' },
+            },
+            { type: 'TEXT_MESSAGE_END', messageId: 'a-recov', rawEvent: { author: 'social' } },
+            { type: 'RUN_FINISHED', runId: 'run-recov', rawEvent: { author: 'social' } },
+          ],
+          { 'X-Message-Id': 'u-billing-1' }
+        )
+      },
+    })
+
+    await page.goto('/chat?agent=social')
+    await page.getByPlaceholder('Ask anything...').fill('Save my billing note')
+    await page.getByRole('button', { name: 'Send message' }).click()
+
+    const failedStatus = page.getByTestId('user-message-failed')
+    await expect(failedStatus).toBeVisible({ timeout: 20000 })
+    await expect(failedStatus.getByText('Not sent')).toBeVisible()
+    await expect(page.getByTestId('failed-reply-card')).toHaveCount(0)
+
+    await failedStatus.getByRole('button', { name: 'Retry' }).click()
+
+    await expect(page.getByText('Billing note saved!')).toBeVisible()
+    await expect(page.getByTestId('user-message-failed')).toHaveCount(0)
+    await expect(page.locator('[data-role="user"]')).toHaveCount(1)
+
+    const sentIds = backend.calls.invokes.map(
+      (entry) => ((entry.body.messages as Array<{ id: string }>) || [])[0]?.id
+    )
+    expect(sentIds).toHaveLength(5)
+    expect(new Set(sentIds).size).toBe(1)
+  })
+
+  test('4. Stream drops mid-answer -> Reconnecting… pill appears -> answer completes with no duplicate text', async ({
+    page,
+  }) => {
+    await runMidAnswerReconnectFlow(page)
+  })
+
+  test('5. Untitled conversation shows a title made from its first user message in header and sidebar', async ({
+    page,
+  }) => {
+    const conv: MockConversationRecord = {
+      id: 'conv-untitled-msg-1',
+      name: 'Untitled Conversation',
+      agentId: 'social',
+      createdTime: '2026-12-25T10:00:00Z',
+      updatedTime: '2026-12-25T10:05:00Z',
+    }
+
+    await setupMockBackend(page, {
+      conversations: [conv],
+      onStream: async ({ route }) => {
+        await fulfillSse(route, [
+          { type: 'RUN_STARTED', runId: 'run-u1', threadId: conv.id, rawEvent: { author: 'social' } },
+          { type: 'TEXT_MESSAGE_START', messageId: 'u-first-1', role: 'user', runId: 'run-u1' },
+          {
+            type: 'TEXT_MESSAGE_END',
+            messageId: 'u-first-1',
+            content: 'Create a festive WhatsApp status for Diwali weekend sale',
+            runId: 'run-u1',
+          },
+          {
+            type: 'TEXT_MESSAGE_START',
+            messageId: 'a-first-1',
+            role: 'assistant',
+            runId: 'run-u1',
+            rawEvent: { author: 'social' },
+          },
+          {
+            type: 'TEXT_MESSAGE_CHUNK',
+            messageId: 'a-first-1',
+            delta: 'Here is a Diwali status for your customers.',
+            rawEvent: { author: 'social' },
+          },
+          { type: 'TEXT_MESSAGE_END', messageId: 'a-first-1', rawEvent: { author: 'social' } },
+          { type: 'RUN_FINISHED', runId: 'run-u1', rawEvent: { author: 'social' } },
+        ])
+      },
+    })
+
+    await page.goto(`/chat?session=${conv.id}`)
+
+    const expectedTitle = 'Create a festive WhatsApp status for Diwali…'
+    await expect(page.getByRole('heading', { name: expectedTitle })).toBeVisible()
+    await page.getByRole('button', { name: 'Open sidebar' }).click()
+    await expect(page.getByTestId('recent-session').filter({ hasText: expectedTitle })).toBeVisible()
+    await expect(page.getByText('Untitled Conversation')).toHaveCount(0)
+  })
+
+  test('6. Flows 2 (503 retry) and 4 (mid-answer reconnect) pass at 390px in dark mode', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await enableDarkMode(page)
+
+    await runInvoke503RetryFlow(page)
+    await expect(page.locator('html')).toHaveClass(/dark/)
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth
+      )
+    ).toBe(true)
+
+    await runMidAnswerReconnectFlow(page)
+    await expect(page.locator('html')).toHaveClass(/dark/)
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth
+      )
+    ).toBe(true)
+  })
+})

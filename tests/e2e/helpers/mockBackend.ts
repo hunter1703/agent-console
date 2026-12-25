@@ -90,6 +90,15 @@ export interface MockBackendOptions {
     isLegacy: boolean
     route: Route
   }) => Promise<void> | void
+  onSchema?: (args: {
+    assetType: string
+    mode: string | null
+    route: Route
+  }) => Promise<void> | void
+  onCreateModel?: (args: {
+    body: Record<string, unknown>
+    route: Route
+  }) => Promise<void> | void
 }
 
 export async function fulfillJson(route: Route, status: number, data: unknown) {
@@ -452,6 +461,31 @@ export async function setupMockBackend(page: Page, options: MockBackendOptions =
       if (idx >= 0) conversations.splice(idx, 1)
       await route.fulfill({ status: 204, headers: corsHeaders() })
       return
+    }
+
+    // Schemas lookup
+    const schemaMatch = path.match(/^\/v1\/schemas\/([^/]+)$/)
+    if (schemaMatch && method === 'GET') {
+      const assetType = decodeURIComponent(schemaMatch[1])
+      const mode = parsedUrl.searchParams.get('mode')
+      if (options.onSchema) {
+        await options.onSchema({ assetType, mode, route })
+        return
+      }
+    }
+
+    // Create Model
+    if ((path === '/v1/model/' || path === '/v1/model') && method === 'POST') {
+      let body: Record<string, unknown> = {}
+      try {
+        body = (request.postDataJSON() as Record<string, unknown>) ?? {}
+      } catch {
+        body = {}
+      }
+      if (options.onCreateModel) {
+        await options.onCreateModel({ body, route })
+        return
+      }
     }
 
     // Fallback for any unhandled /v1/ calls

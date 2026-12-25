@@ -85,7 +85,7 @@ test.describe('Chat Interface', () => {
     await composer.fill('Tell me a short story')
     await page.getByRole('button', { name: 'Send message' }).click()
 
-    await expect(page.getByText('Tell me a short story')).toBeVisible()
+    await expect(page.getByTestId('message-list').getByText('Tell me a short story')).toBeVisible()
     await expect(
       page.getByText('Once upon a time a friendly shopkeeper opened his doors at dawn.')
     ).toBeVisible()
@@ -292,7 +292,7 @@ test.describe('Chat Interface', () => {
     await composer.fill('Hello assistant')
     await expect(sendButton).toBeEnabled()
     await composer.press('Enter')
-    await expect(page.getByText('Hello assistant')).toBeVisible()
+    await expect(page.getByTestId('message-list').getByText('Hello assistant')).toBeVisible()
   })
 
   test('should be responsive on mobile', async ({ page }) => {
@@ -393,9 +393,10 @@ test.describe('Chat Interface', () => {
     await page.getByPlaceholder('Ask anything...').fill('Test network interruption')
     await page.getByRole('button', { name: 'Send message' }).click()
 
-    await expect(
-      page.getByText(/an error occurred while processing your message/i)
-    ).toBeVisible()
+    await expect(page.getByTestId('user-message-failed')).toBeVisible({ timeout: 20000 })
+    await expect(page.getByTestId('user-message-failed').getByText('Not sent')).toBeVisible()
+    await expect(page.getByTestId('user-message-failed').getByRole('button', { name: 'Retry' })).toBeVisible()
+    await expect(page.getByTestId('failed-reply-card')).toHaveCount(0)
   })
 
   test('should validate accessibility during chat interaction', async ({ page }) => {
