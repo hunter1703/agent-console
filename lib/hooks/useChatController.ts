@@ -45,6 +45,51 @@ import { formatFriendlyError } from '@/lib/utils/friendlyErrors'
 // trusting lib/api/types.ts's SessionStatus union.
 const TERMINAL_SESSION_STATUSES = new Set(['COMPLETED', 'FAILED', 'ERROR', 'CANCELLED'])
 
+export const SEND_RETRY_DELAYS_MS = [1000, 3000, 7000] as const
+
+const RETRYABLE_INVOKE_STATUSES = new Set([500, 502, 503, 504])
+const NON_RETRYABLE_INVOKE_STATUSES = new Set([400, 401, 403, 404, 409])
+
+export function isRetryableInvokeError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return true
+  const status =
+    'status' in err && typeof (err as { status?: unknown }).status === 'number'
+      ? (err as { status: number }).status
+      : undefined
+  if (status !== undefined) {
+    if (NON_RETRYABLE_INVOKE_STATUSES.has(status)) return false
+    return RETRYABLE_INVOKE_STATUSES.has(status)
+  }
+  const msg =
+    'message' in err && typeof (err as { message?: unknown }).message === 'string'
+      ? (err as { message: string }).message
+      : ''
+  const match = msg.match(/\bHTTP\s+(\d{3})\b/i)
+  if (match) {
+    const parsed = Number(match[1])
+    if (NON_RETRYABLE_INVOKE_STATUSES.has(parsed)) return false
+    return RETRYABLE_INVOKE_STATUSES.has(parsed)
+  }
+  return true
+}
+
+function waitWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) {
+    return Promise.reject(new DOMException('Aborted', 'AbortError'))
+  }
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer)
+      reject(new DOMException('Aborted', 'AbortError'))
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
 export function isTerminalSessionStatus(status: string | undefined): boolean {
   return !!status && TERMINAL_SESSION_STATUSES.has(status)
 }
@@ -247,9 +292,10 @@ export function useChatController() {
     }
   }, [sessionError, error])
 
-  const handleSendMessage = async (
+  const sendUserMessage = async (
     message: string,
-    attachments?: ChatAttachmentInput[]
+    attachments?: ChatAttachmentInput[],
+    retryTarget?: { localMessageId: string; clientMessageId: string }
   ) => {
     if (!message.trim() && (!attachments || attachments.length === 0)) return
 
@@ -260,7 +306,9 @@ export function useChatController() {
     if ((isSending || sendingRef.current) && !canQueueIntoExisting) return
 
     const isQueueingFollowUp =
-      canQueueIntoExisting && Boolean(activeSession?.isStreaming || isSending || sendingRef.current)
+      !retryTarget &&
+      canQueueIntoExisting &&
+      Boolean(activeSession?.isStreaming || isSending || sendingRef.current)
 
     sendingRef.current = true
     const myGeneration = isQueueingFollowUp ? sendGenerationRef.current : ++sendGenerationRef.current
@@ -308,17 +356,15 @@ export function useChatController() {
           targetSessionId = newSessionId
         }
 
-        const tempMessageId = `temp-user-${Date.now()}`
-        const userMessage = {
-          messageId: tempMessageId,
-          sessionId: targetSessionId,
-          role: 'user' as const,
-          content: message.trim(),
-          timestamp: new Date().toISOString(),
-          id: tempMessageId,
-          createdTime: new Date().toISOString(),
-          updatedTime: new Date().toISOString(),
-          attachments: attachments && attachments.length > 0
+        const clientMessageId =
+          retryTarget?.clientMessageId ||
+          (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `user-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`)
+        let currentLocalMessageId = retryTarget?.localMessageId || `temp-user-${clientMessageId}`
+
+        const mappedAttachments =
+          attachments && attachments.length > 0
             ? attachments.map(a => ({
                 name: a.fileDetails.name,
                 source: a.fileDetails.source,
@@ -326,20 +372,46 @@ export function useChatController() {
                 mimeType: a.fileDetails.mimeType,
                 size: a.fileDetails.size,
               }))
-            : undefined,
-        }
+            : undefined
 
         chatStore.updateSession(targetSessionId, {
           lastRunFailed: false,
           lastRunError: undefined,
           userStoppedRun: false,
         })
-        chatStore.addMessage(targetSessionId, userMessage)
-        chatStore.addTimelineItem(targetSessionId, { type: 'message', id: tempMessageId, role: 'user' })
-        if (isQueueingFollowUp) {
-          chatStore.markMessageQueued(targetSessionId, tempMessageId)
+
+        if (retryTarget) {
+          chatStore.updateMessage(targetSessionId, currentLocalMessageId, {
+            metadata: {
+              clientMessageId,
+              deliveryStatus: 'sending',
+            },
+          })
+        } else {
+          const now = new Date().toISOString()
+          chatStore.addMessage(targetSessionId, {
+            messageId: currentLocalMessageId,
+            sessionId: targetSessionId,
+            role: 'user' as const,
+            content: message.trim(),
+            id: currentLocalMessageId,
+            createdTime: now,
+            updatedTime: now,
+            metadata: {
+              clientMessageId,
+            },
+            attachments: mappedAttachments,
+          })
+          chatStore.addTimelineItem(targetSessionId, {
+            type: 'message',
+            id: currentLocalMessageId,
+            role: 'user',
+          })
+          if (isQueueingFollowUp) {
+            chatStore.markMessageQueued(targetSessionId, currentLocalMessageId)
+          }
+          setInputValue('')
         }
-        setInputValue('')
 
         if (!targetAgentId) {
           throw new Error('No agent ID available')
@@ -354,122 +426,170 @@ export function useChatController() {
           chatStore.setSSEConnection(null)
         }
 
-        try {
-          await invokeAgentStream(
-            targetAgentId,
-            {
-              threadId: targetSessionId.startsWith('session-') ? undefined : targetSessionId,
-              text: message.trim() || undefined,
-              files: attachments?.map(a => a.fileDetails),
-            },
-            {
-              onMessageId: (realMessageId) => {
-                useChatStore
-                  .getState()
-                  .reconcileUserMessageId(targetSessionId!, tempMessageId, realMessageId)
-              },
-              onSessionId: (backendSessionId) => {
-                if (backendSessionId === targetSessionId) return
+        let streamCompletedOrAccepted = false
 
-                const freshStore = useChatStore.getState()
-                const prevId = targetSessionId!
-                const tempSession = freshStore.sessions[prevId]
-
-                if (tempSession) {
-                  freshStore.addSession({
-                    ...tempSession,
-                    sessionId: backendSessionId,
-                    id: backendSessionId,
-                    messages: tempSession.messages.map((m) => ({
-                      ...m,
-                      sessionId: backendSessionId,
-                    })),
-                  })
-                  freshStore.removeSession(prevId)
-                  eventHandler.resetSessionIndex(prevId)
-                }
-
-                targetSessionId = backendSessionId
-
-                if (sendGenerationRef.current === myGeneration) {
-                  markNavigatingToSession()
-                  setActiveSession(backendSessionId)
-                  router.replace(`/chat?session=${backendSessionId}`, { scroll: false })
-                }
-              },
-              onEvent: (rawData, sid) => {
-                eventHandler.handleEvent(rawData, sid, 'invoke')
-              },
-              headerOnly: isQueueingFollowUp,
-              onError: (err) => {
-                const now = new Date().toISOString()
-                const id = `error-${Date.now()}`
-                const sid = targetSessionId!
-                const friendly = formatFriendlyError(err, 'this reply')
-                const store = useChatStore.getState()
-                store.addMessage(sid, {
-                  id,
-                  messageId: id,
-                  sessionId: sid,
-                  role: 'assistant',
-                  content: friendly.message,
-                  createdTime: now,
-                  updatedTime: now,
-                })
-                store.addTimelineItem(sid, { type: 'message', id, role: 'assistant' })
-              },
-            },
-            abortController.signal
-          )
-
-          // If the primary stream finished while follow-up messages are still queued OR while the run
-          // is still in progress (e.g. proxy closed /invoke early before RUN_FINISHED),
-          // immediately open the single managed conversation stream so remaining events arrive.
-          if (
-            !isQueueingFollowUp &&
-            !abortController.signal.aborted &&
-            targetSessionId &&
-            !targetSessionId.startsWith('session-')
-          ) {
-            const latestState = useChatStore.getState()
-            const latestSession = latestState.sessions[targetSessionId]
-            const hasQueued = (latestSession?.queuedMessageIds?.length ?? 0) > 0
-            const stillStreaming = latestSession?.isStreaming === true
-            const hasOpenStream = Boolean(
-              latestState.sseConnection && latestState.sseConnection.readyState !== 2
-            )
-            if ((hasQueued || stillStreaming) && !hasOpenStream && sendGenerationRef.current === myGeneration) {
-              await reconnectToSession(targetSessionId)
-            }
-          }
-        } catch (apiError: unknown) {
+        for (let attempt = 0; attempt <= SEND_RETRY_DELAYS_MS.length; attempt++) {
           if (abortController.signal.aborted) {
             return
           }
-          const now = new Date().toISOString()
-          const id = `error-${Date.now()}`
-          const sid = targetSessionId!
-          const isRealSession = !sid.startsWith('session-')
-          const canReconnect = isRealSession && sendGenerationRef.current === myGeneration
-          const apiMessage = (apiError as { message?: string })?.message
+          if (attempt > 0) {
+            useChatStore.getState().updateMessage(targetSessionId!, currentLocalMessageId, {
+              metadata: {
+                clientMessageId,
+                deliveryStatus: 'sending',
+              },
+            })
+          }
 
-          chatStore.addMessage(sid, {
-            id,
-            messageId: id,
-            sessionId: sid,
-            role: 'assistant',
-            content: apiMessage?.includes('timeout')
-              ? 'Request timed out. Please try again.'
-              : canReconnect
-                ? 'Lost connection while the agent was responding. Reconnecting…'
-                : 'An error occurred while processing your message. Please try again.',
-            createdTime: now,
-            updatedTime: now,
-          })
-          chatStore.addTimelineItem(sid, { type: 'message', id, role: 'assistant' })
+          let clearedDeliveryStatus = false
+          const clearDeliveryStatus = () => {
+            if (clearedDeliveryStatus) return
+            clearedDeliveryStatus = true
+            useChatStore.getState().updateMessage(targetSessionId!, currentLocalMessageId, {
+              metadata: {
+                clientMessageId,
+                deliveryStatus: undefined,
+              },
+            })
+          }
 
-          if (canReconnect) {
-            await reconnectToSession(sid)
+          try {
+            await invokeAgentStream(
+              targetAgentId,
+              {
+                messageId: clientMessageId,
+                threadId: targetSessionId.startsWith('session-') ? undefined : targetSessionId,
+                text: message.trim() || undefined,
+                files: attachments?.map(a => a.fileDetails),
+              },
+              {
+                onMessageId: (realMessageId) => {
+                  const prevLocalId = currentLocalMessageId
+                  currentLocalMessageId = realMessageId
+                  clearedDeliveryStatus = true
+                  const store = useChatStore.getState()
+                  store.updateMessage(targetSessionId!, prevLocalId, {
+                    metadata: {
+                      clientMessageId,
+                      deliveryStatus: undefined,
+                    },
+                  })
+                  store.reconcileUserMessageId(targetSessionId!, prevLocalId, realMessageId)
+                },
+                onSessionId: (backendSessionId) => {
+                  if (backendSessionId === targetSessionId) return
+
+                  const freshStore = useChatStore.getState()
+                  const prevId = targetSessionId!
+                  const tempSession = freshStore.sessions[prevId]
+
+                  if (tempSession) {
+                    freshStore.addSession({
+                      ...tempSession,
+                      sessionId: backendSessionId,
+                      id: backendSessionId,
+                      messages: tempSession.messages.map((m) => ({
+                        ...m,
+                        sessionId: backendSessionId,
+                      })),
+                    })
+                    freshStore.removeSession(prevId)
+                    eventHandler.resetSessionIndex(prevId)
+                  }
+
+                  targetSessionId = backendSessionId
+
+                  if (sendGenerationRef.current === myGeneration) {
+                    markNavigatingToSession()
+                    setActiveSession(backendSessionId)
+                    router.replace(`/chat?session=${backendSessionId}`, { scroll: false })
+                  }
+                },
+                onEvent: (rawData, sid) => {
+                  clearDeliveryStatus()
+                  eventHandler.handleEvent(rawData, sid, 'invoke')
+                },
+                headerOnly: isQueueingFollowUp,
+                onError: () => {
+                  if (!targetSessionId || targetSessionId.startsWith('session-')) return
+                  useChatStore.getState().updateSession(targetSessionId, {
+                    connectionStatus: 'connecting',
+                  })
+                },
+              },
+              abortController.signal
+            )
+
+            clearDeliveryStatus()
+            streamCompletedOrAccepted = true
+            break
+          } catch (apiError: unknown) {
+            if (abortController.signal.aborted) {
+              return
+            }
+
+            const wasAccepted = Boolean((apiError as { accepted?: boolean })?.accepted)
+            if (wasAccepted) {
+              clearDeliveryStatus()
+              streamCompletedOrAccepted = true
+              break
+            }
+
+            const canRetry =
+              attempt < SEND_RETRY_DELAYS_MS.length && isRetryableInvokeError(apiError)
+
+            if (canRetry) {
+              useChatStore.getState().updateMessage(targetSessionId!, currentLocalMessageId, {
+                metadata: {
+                  clientMessageId,
+                  deliveryStatus: 'sending',
+                },
+              })
+              try {
+                await waitWithAbort(SEND_RETRY_DELAYS_MS[attempt], abortController.signal)
+              } catch {
+                return
+              }
+              continue
+            }
+
+            // Exhausted retries or received a non-retryable client error (e.g. 400/401/403/404/409).
+            useChatStore.getState().updateMessage(targetSessionId!, currentLocalMessageId, {
+              metadata: {
+                clientMessageId,
+                deliveryStatus: 'failed',
+              },
+            })
+            if (isQueueingFollowUp) {
+              useChatStore.getState().clearQueuedMessage(targetSessionId!, currentLocalMessageId)
+            }
+            if (!isRetryableInvokeError(apiError)) {
+              const friendly = formatFriendlyError(apiError, 'this message')
+              error(friendly.title, friendly.message)
+            }
+            break
+          }
+        }
+
+        // If the accepted stream finished while follow-up messages are still queued OR while the run
+        // is still in progress (e.g. dropped mid-answer before RUN_FINISHED),
+        // immediately open the single managed conversation stream so remaining events arrive.
+        if (
+          streamCompletedOrAccepted &&
+          !isQueueingFollowUp &&
+          !abortController.signal.aborted &&
+          targetSessionId &&
+          !targetSessionId.startsWith('session-')
+        ) {
+          const latestState = useChatStore.getState()
+          const latestSession = latestState.sessions[targetSessionId]
+          const hasQueued = (latestSession?.queuedMessageIds?.length ?? 0) > 0
+          const stillStreaming = latestSession?.isStreaming === true
+          const hasOpenStream = Boolean(
+            latestState.sseConnection && latestState.sseConnection.readyState !== 2
+          )
+          if ((hasQueued || stillStreaming) && !hasOpenStream && sendGenerationRef.current === myGeneration) {
+            await reconnectToSession(targetSessionId)
           }
         }
       } else {
@@ -489,6 +609,32 @@ export function useChatController() {
         useChatStore.getState().setInputDisabled(false)
       }
     }
+  }
+
+  const handleSendMessage = async (
+    message: string,
+    attachments?: ChatAttachmentInput[]
+  ) => sendUserMessage(message, attachments)
+
+  const handleRetryUserMessage = async (messageId: string) => {
+    const msg = messageById.get(messageId)
+    if (!msg || msg.role !== 'user') return
+    const clientMessageId =
+      (msg.metadata?.clientMessageId as string | undefined) || msg.messageId || msg.id
+    const attachments: ChatAttachmentInput[] | undefined = msg.attachments?.map((att) => ({
+      type: 'file',
+      fileDetails: {
+        name: att.name,
+        source: att.source,
+        type: att.type,
+        mimeType: att.mimeType,
+        size: att.size,
+      },
+    }))
+    await sendUserMessage(msg.content, attachments, {
+      localMessageId: msg.messageId || msg.id,
+      clientMessageId,
+    })
   }
 
   const handlePromptClick = (prompt: string) => {
@@ -771,6 +917,7 @@ export function useChatController() {
     isWaitingForMessages,
     resolveAgentName,
     handleSendMessage,
+    handleRetryUserMessage,
     handleRetryLastMessage,
     handlePromptClick,
     handleStopGeneration,

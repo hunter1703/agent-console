@@ -184,6 +184,12 @@ export interface Message extends BaseEntity {
     agentId?: string
     agentName?: string
     threadId?: string
+    /** Stable client-generated id sent across /invoke retries for backend deduplication. */
+    clientMessageId?: string
+    /** Client-side delivery state for user messages during retry or failure. */
+    deliveryStatus?: 'sending' | 'failed'
+    /** True when partial streaming text was committed after stream failure without completion. */
+    incomplete?: boolean
     [key: string]: unknown
   }
   toolCalls?: ToolCall[]

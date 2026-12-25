@@ -158,6 +158,7 @@ function ChatPageContent() {
                   scrollContainerRef={scrollContainerRef}
                   resolveAgentName={chat.resolveAgentName}
                   onUnsendMessage={chat.handleUnsendMessage}
+                  onRetryUserMessage={chat.handleRetryUserMessage}
                   onRollbackMessage={chat.handleRollbackMessage}
                   onRetryAnswer={chat.handleRetryAnswer}
                   onRetryLastMessage={chat.handleRetryLastMessage}

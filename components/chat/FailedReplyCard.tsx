@@ -59,6 +59,12 @@ export function shouldShowFailedReplyCard({
     }
   }
 
+  const lastUserMsg = lastUserIndex !== -1 ? messageById.get(timeline[lastUserIndex].id) : undefined
+  const lastUserDeliveryStatus = lastUserMsg?.metadata?.deliveryStatus
+  if (lastUserDeliveryStatus === 'sending' || lastUserDeliveryStatus === 'failed') {
+    return false
+  }
+
   const hasAgentReplyAfterLastUser =
     lastUserIndex !== -1 &&
     timeline.slice(lastUserIndex + 1).some((item) => {

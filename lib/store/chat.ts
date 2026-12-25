@@ -8,6 +8,66 @@
 import { create } from 'zustand'
 import { devtools, subscribeWithSelector } from 'zustand/middleware'
 import { DEV_CONFIG } from '@/lib/config/env'
+
+const UNSENT_STORAGE_KEY = 'agent-console:unsent-messages:v1'
+
+function readUnsentStorage(): Record<string, Message[]> {
+  if (typeof window === 'undefined') return {}
+  try {
+    const raw = window.sessionStorage.getItem(UNSENT_STORAGE_KEY)
+    if (!raw) return {}
+    const parsed = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, Message[]>) : {}
+  } catch {
+    return {}
+  }
+}
+
+function writeUnsentStorage(data: Record<string, Message[]>): void {
+  if (typeof window === 'undefined') return
+  try {
+    if (Object.keys(data).length === 0) {
+      window.sessionStorage.removeItem(UNSENT_STORAGE_KEY)
+    } else {
+      window.sessionStorage.setItem(UNSENT_STORAGE_KEY, JSON.stringify(data))
+    }
+  } catch {
+    // Ignore storage quota or private mode restrictions.
+  }
+}
+
+function syncUnsentMessageInStorage(sessionId: string, message: Message | null, messageId?: string): void {
+  const all = readUnsentStorage()
+  const existing = all[sessionId] ?? []
+  const targetId = message ? message.messageId || message.id : messageId
+  if (!targetId) return
+
+  const filtered = existing.filter((m) => (m.messageId || m.id) !== targetId)
+  if (message && message.metadata?.deliveryStatus === 'failed') {
+    all[sessionId] = [...filtered, message]
+  } else if (filtered.length > 0) {
+    all[sessionId] = filtered
+  } else {
+    delete all[sessionId]
+  }
+  writeUnsentStorage(all)
+}
+
+export function getStoredUnsentMessages(sessionId: string): Message[] {
+  return readUnsentStorage()[sessionId] ?? []
+}
+
+export function clearStoredUnsentMessages(sessionId?: string): void {
+  if (!sessionId) {
+    writeUnsentStorage({})
+    return
+  }
+  const all = readUnsentStorage()
+  if (sessionId in all) {
+    delete all[sessionId]
+    writeUnsentStorage(all)
+  }
+}
 import type { Session, Message } from '@/lib/api/types'
 import type { MessageAttachment } from '@/lib/api/types'
 import type { Plan, Task } from '@/types/planning'
@@ -355,7 +415,17 @@ export const useChatStore = create<ChatState>()(
                   )
                 }
               }
+
+              const all = readUnsentStorage()
+              const sessionUnsent = all[sessionId]
+              if (sessionUnsent?.some((u) => u.content === message.content)) {
+                all[sessionId] = sessionUnsent.filter((u) => u.content !== message.content)
+                if (all[sessionId].length === 0) delete all[sessionId]
+                writeUnsentStorage(all)
+              }
             }
+
+            syncUnsentMessageInStorage(sessionId, message, msgId)
 
             return {
               sessions: {
@@ -401,6 +471,9 @@ export const useChatStore = create<ChatState>()(
                 )
               : session.queuedMessageIds
 
+            syncUnsentMessageInStorage(sessionId, null, tempMessageId)
+            syncUnsentMessageInStorage(sessionId, null, realMessageId)
+
             return {
               sessions: {
                 ...state.sessions,
@@ -414,15 +487,26 @@ export const useChatStore = create<ChatState>()(
           set((state) => {
             const session = state.sessions[sessionId]
             if (!session) return state
-            
+
+            const updatedMessages = session.messages.map((msg) => {
+              if ((msg.messageId || msg.id) !== messageId) return msg
+              const nextMsg: Message = {
+                ...msg,
+                ...updates,
+                metadata: updates.metadata
+                  ? { ...msg.metadata, ...updates.metadata }
+                  : msg.metadata,
+              }
+              syncUnsentMessageInStorage(sessionId, nextMsg, messageId)
+              return nextMsg
+            })
+
             return {
               sessions: {
                 ...state.sessions,
                 [sessionId]: {
                   ...session,
-                  messages: session.messages.map(msg =>
-                    msg.messageId === messageId ? { ...msg, ...updates } : msg
-                  ),
+                  messages: updatedMessages,
                 },
               },
             }
@@ -437,12 +521,14 @@ export const useChatStore = create<ChatState>()(
               (message) => (message.messageId || message.id) !== messageId
             )
             if (messages.length === session.messages.length) return state
+            syncUnsentMessageInStorage(sessionId, null, messageId)
             const timeline = (session.timeline ?? []).filter(
               (item) => !(item.type === 'message' && item.id === messageId)
             )
             const queuedMessageIds = (session.queuedMessageIds ?? []).filter(
               (id) => id !== messageId
             )
+
             return {
               sessions: {
                 ...state.sessions,
@@ -1065,6 +1151,7 @@ export const useChatStore = create<ChatState>()(
         },
         
         clearSession: (sessionId) => {
+          clearStoredUnsentMessages(sessionId)
           set((state) => {
             const session = state.sessions[sessionId]
             if (!session) return state
@@ -1087,6 +1174,7 @@ export const useChatStore = create<ChatState>()(
         },
 
         clearAllSessions: () => {
+          clearStoredUnsentMessages()
           set({
             sessions: {},
             activeSessionId: null,

@@ -5,7 +5,7 @@
  * All functions use the centralized API client with error handling and retry logic.
  */
 
-import { apiClient } from './client'
+import { apiClient, APIError, parseAPIErrorFromResponse } from './client'
 import type { RequestOptions } from './client'
 import {
   conversationDeletePath,
@@ -64,6 +64,11 @@ export interface Message {
 }
 
 export interface InvokeRequest {
+  /**
+   * Client-generated user message id sent on POST /invoke and reused across retries
+   * so the backend deduplicates retries of the same message.
+   */
+  messageId?: string;
   /**
    * The conversation thread ID. Pass the existing backend session ID when
    * continuing a session. Omit (or leave undefined) for the first message —
@@ -460,6 +465,16 @@ export interface InvokeStreamCallbacks {
  * and delivered via onSessionId before any onEvent calls are made, so callers
  * can migrate temp sessions before processing events.
  */
+/** Thrown when POST /invoke completes without X-Message-Id or any SSE events (safe to retry). */
+export class InvokeIncompleteError extends Error {
+  public readonly accepted = false
+
+  constructor(message: string) {
+    super(message)
+    this.name = 'InvokeIncompleteError'
+  }
+}
+
 export async function invokeAgentStream(
   agentId: string,
   request: InvokeRequest,
@@ -473,7 +488,7 @@ export async function invokeAgentStream(
   const messages: Array<{ id: string; role: 'user'; content: string }> = []
   if (request.text?.trim()) {
     messages.push({
-      id: crypto.randomUUID(),
+      id: request.messageId || crypto.randomUUID(),
       role: 'user',
       content: request.text.trim(),
     })
@@ -492,6 +507,8 @@ export async function invokeAgentStream(
   }
   if (request.threadId) body.threadId = request.threadId
 
+  let receivedAcceptedSignal = false
+
   try {
     const response = await fetch(`${baseUrl}/v1/agent/${agentId}/invoke`, {
       method: 'POST',
@@ -502,23 +519,31 @@ export async function invokeAgentStream(
     })
 
     if (!response.ok) {
-      const text = await response.text().catch(() => '')
-      throw new Error(`Invoke failed: HTTP ${response.status}${text ? ` — ${text}` : ''}`)
+      throw await parseAPIErrorFromResponse(response)
     }
 
     // The backend echoes this turn's user message with an id it chose (the last user message
     // id we sent, or one it generated), published in a response header. Reading it before the
     // body lets the caller adopt that id for its optimistic message up front.
     const messageId = response.headers.get('X-Message-Id')
-    if (messageId) callbacks.onMessageId?.(messageId)
+    if (messageId) {
+      receivedAcceptedSignal = true
+      callbacks.onMessageId?.(messageId)
+    }
 
     if (callbacks.headerOnly) {
       await response.body?.cancel().catch(() => {})
+      if (!receivedAcceptedSignal) {
+        throw new InvokeIncompleteError('Invoke response ended before X-Message-Id arrived')
+      }
       return
     }
 
     if (!response.body) {
-      throw new Error(`Invoke failed: HTTP ${response.status} — empty response body`)
+      if (!receivedAcceptedSignal) {
+        throw new InvokeIncompleteError('Invoke failed: empty response body before any event')
+      }
+      return
     }
 
     const stream = await createAGUIStream(response.body)
@@ -527,14 +552,18 @@ export async function invokeAgentStream(
     for await (const update of stream) {
       if (update.done) break
       if (update.error) {
-        callbacks.onError?.(
+        const streamErr =
           update.error instanceof Error ? update.error : new Error(String(update.error))
-        )
+        if (!receivedAcceptedSignal) {
+          throw streamErr
+        }
+        callbacks.onError?.(streamErr)
         break
       }
 
       const event = update.event
       if (!event) continue
+      receivedAcceptedSignal = true
 
       // Extract session ID from the first RUN_STARTED event before forwarding it.
       if (event.type === 'RUN_STARTED' && event.threadId && !resolvedSessionId) {
@@ -545,13 +574,25 @@ export async function invokeAgentStream(
       const sid = resolvedSessionId ?? (request.threadId ?? '')
       callbacks.onEvent(JSON.stringify(event), sid)
     }
+
+    if (!receivedAcceptedSignal && !signal?.aborted) {
+      throw new InvokeIncompleteError(
+        'Invoke response ended before X-Message-Id or any event arrived'
+      )
+    }
   } catch (err) {
     // A deliberate cancellation (caller aborted `signal`, e.g. navigating away or starting a
     // new chat mid-send) surfaces here as an AbortError from either `fetch` itself or the
     // stream reader it feeds. That's an intentional stop, not a failure — swallow it instead
-    // of routing it through onError, which would otherwise add a spurious "❌ Error" message
+    // of routing it through onError, which would otherwise add a spurious message
     // to a session the caller has already abandoned.
     if (signal?.aborted) return
+    if (err instanceof APIError) {
+      throw err
+    }
+    if (err && typeof err === 'object' && !('accepted' in err)) {
+      ;(err as { accepted?: boolean }).accepted = receivedAcceptedSignal
+    }
     throw err
   }
 }

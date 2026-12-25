@@ -104,6 +104,7 @@ export interface ChatTimelineProps {
   scrollContainerRef: RefObject<HTMLDivElement | null>
   resolveAgentName: (agentId?: string) => string
   onUnsendMessage: (messageId: string) => void
+  onRetryUserMessage?: (messageId: string) => void
   onRollbackMessage: (messageId: string, content: string, runId: string) => void
   onRetryLastMessage?: () => void
   onRetryAnswer?: (messageId: string, runId?: string) => void
@@ -135,6 +136,7 @@ export function ChatTimeline({
   scrollContainerRef,
   resolveAgentName,
   onUnsendMessage,
+  onRetryUserMessage,
   onRollbackMessage,
   onRetryLastMessage,
   onRetryAnswer,
@@ -284,6 +286,12 @@ export function ChatTimeline({
             isClusteredWithPrevious={isClusteredWithPrevious}
             queued={queuedMessageIds.includes(item.id)}
             onUnsend={() => onUnsendMessage(item.id)}
+            deliveryStatus={committed.metadata?.deliveryStatus}
+            onRetrySend={
+              props.sender === 'user' && onRetryUserMessage
+                ? () => onRetryUserMessage(props.id)
+                : undefined
+            }
             onTryAgain={
               props.sender === 'agent' &&
               item.id === latestAssistantMessageId &&
@@ -462,8 +470,17 @@ export function ChatTimeline({
   const hasPendingInterrupt = Array.from(interruptsMap.values()).some(
     (item) => item.status === 'pending' && (!activeSessionId || item.sessionId === activeSessionId)
   )
+  let lastUserDeliveryStatus: 'sending' | 'failed' | undefined
+  for (let i = timeline.length - 1; i >= 0; i--) {
+    if (timeline[i].type === 'message' && timeline[i].role === 'user') {
+      lastUserDeliveryStatus = messageById.get(timeline[i].id)?.metadata?.deliveryStatus
+      break
+    }
+  }
   const isWorkInProgress =
     !hasPendingInterrupt &&
+    lastUserDeliveryStatus !== 'sending' &&
+    lastUserDeliveryStatus !== 'failed' &&
     (isStreaming ||
       isSending ||
       normalizedSessionStatus === 'RUNNING' ||

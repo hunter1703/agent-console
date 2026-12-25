@@ -45,6 +45,9 @@ export interface MessageProps {
   /** A message the backend queued while the agent was busy, which can still be taken back. */
   queued?: boolean
   onUnsend?: () => void
+  /** Client-side delivery status while retrying /invoke or when all retries failed. */
+  deliveryStatus?: 'sending' | 'failed'
+  onRetrySend?: () => void
   /** Roll the session back to before the run that carried this message. */
   onRollback?: () => void
   onTryAgain?: () => void
@@ -142,6 +145,8 @@ function arePropsEqual(prevProps: MessageProps, nextProps: MessageProps): boolea
     prevProps.timestamp.getTime() === nextProps.timestamp.getTime() &&
     prevProps.isClusteredWithPrevious === nextProps.isClusteredWithPrevious &&
     prevProps.queued === nextProps.queued &&
+    prevProps.deliveryStatus === nextProps.deliveryStatus &&
+    Boolean(prevProps.onRetrySend) === Boolean(nextProps.onRetrySend) &&
     Boolean(prevProps.onRollback) === Boolean(nextProps.onRollback) &&
     Boolean(prevProps.onTryAgain) === Boolean(nextProps.onTryAgain) &&
     Boolean(prevProps.onFollowUp) === Boolean(nextProps.onFollowUp) &&
@@ -165,6 +170,8 @@ const MessageComponent = function Message({
   attachments,
   queued = false,
   onUnsend,
+  deliveryStatus,
+  onRetrySend,
   onRollback,
   onTryAgain,
   onFollowUp,
@@ -328,6 +335,33 @@ const MessageComponent = function Message({
                 </div>
               )}
             </div>
+
+            {/* Delivery status while retrying or after send retries fail */}
+            {deliveryStatus === 'sending' && (
+              <p
+                data-testid="user-message-sending"
+                className="mt-1.5 text-xs text-text-tertiary"
+              >
+                Sending…
+              </p>
+            )}
+            {deliveryStatus === 'failed' && (
+              <div
+                data-testid="user-message-failed"
+                className="mt-1.5 inline-flex items-center gap-2 text-xs text-error"
+              >
+                <span>Not sent</span>
+                {onRetrySend && (
+                  <button
+                    type="button"
+                    onClick={onRetrySend}
+                    className="min-h-11 sm:min-h-7 px-2.5 py-0.5 rounded-full border border-error/40 bg-error/10 text-error font-semibold hover:bg-error/20 transition-colors cursor-pointer"
+                  >
+                    Retry
+                  </button>
+                )}
+              </div>
+            )}
 
             {/* A queued message has not reached the agent yet, so it can still be taken back. */}
             {queued && (

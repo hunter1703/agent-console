@@ -1,7 +1,12 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { useChatStore, useActiveSession, type ChatSession } from '@/lib/store/chat'
+import {
+  getStoredUnsentMessages,
+  useChatStore,
+  useActiveSession,
+  type ChatSession,
+} from '@/lib/store/chat'
 import type { Session } from '@/lib/api/types'
 
 interface UseSessionStreamResult {
@@ -135,12 +140,19 @@ export function useSessionStream(
         // resetting the deduplication counter to -1, which causes the first run's
         // events to be re-processed on the second message send.
         const existingInStore = chatStore.sessions[session.id]
+        const storedUnsent = getStoredUnsentMessages(session.id)
+        const baseMessages = existingInStore?.messages ?? []
+        const baseTimeline = existingInStore?.timeline ?? []
+        const existingMessageIds = new Set(baseMessages.map((m) => m.messageId || m.id))
+        const missingUnsent = storedUnsent.filter(
+          (m) => !existingMessageIds.has(m.messageId || m.id)
+        )
 
         // Add session to store and set as active
         const chatSession: ChatSession = {
           ...session,
           sessionId: session.id,
-          messages: existingInStore?.messages ?? [],
+          messages: missingUnsent.length > 0 ? [...baseMessages, ...missingUnsent] : baseMessages,
           isStreaming: existingInStore?.isStreaming ?? false,
           lastRunFailed: existingInStore?.lastRunFailed,
           lastRunError: existingInStore?.lastRunError,
@@ -154,7 +166,17 @@ export function useSessionStream(
           toolCalls: existingInStore?.toolCalls ?? {},
           corrections: existingInStore?.corrections ?? {},
           activePlan: existingInStore?.activePlan ?? null,
-          timeline: existingInStore?.timeline ?? [],
+          timeline:
+            missingUnsent.length > 0
+              ? [
+                  ...baseTimeline,
+                  ...missingUnsent.map((m) => ({
+                    type: 'message' as const,
+                    id: m.messageId || m.id,
+                    role: 'user' as const,
+                  })),
+                ]
+              : baseTimeline,
         }
 
         chatStore.addSession(chatSession)
